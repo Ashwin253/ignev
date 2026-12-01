@@ -8,6 +8,7 @@ import Footer from "./components/Footer";
 import DeferredGlobalWidgets from "./components/DeferredGlobalWidgets";
 import EnquiryModal from "./components/EnquiryModal";
 import ClarityScript from "./components/ClarityScript";
+import AppwriteTracking from "./components/AppwriteTracking";
 import PageTracker from "./components/PageTracker";
 import FloatingMobileNav from "./components/FloatingMobileNav";
 import ScrollToTop from "./components/ScrollToTop";
@@ -105,6 +106,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5GGT76LP" height="0" width="0" style={{display:"none",visibility:"hidden"}}></iframe></noscript>
         <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5SRW277B" height="0" width="0" style={{display:"none",visibility:"hidden"}}></iframe></noscript>
         <ClarityScript />
+        <AppwriteTracking />
         <PageTracker />
         <FeedbackProvider>
           <CompareProvider>

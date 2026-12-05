@@ -72,6 +72,7 @@ export async function GET(req: NextRequest) {
   // stay well under Clarity's 10 requests/project/day limit.
   const clarityCacheClient = supabaseAsUser(accessToken!) ?? supabase;
   const cacheSince = new Date(Date.now() - CLARITY_CACHE_TTL_HOURS * 60 * 60 * 1000).toISOString();
+  const cacheOnly = searchParams.get("cacheOnly") === "1" || searchParams.get("source") === "cache";
   const { data: cachedSnapshot, error: cacheError } = await clarityCacheClient
     .from("clarity_analytics_snapshots")
     .select("metrics, fetched_at")
@@ -95,6 +96,13 @@ export async function GET(req: NextRequest) {
         "x-clarity-fetched-at": cachedSnapshot.fetched_at,
       },
     });
+  }
+
+  if (cacheOnly) {
+    return NextResponse.json(
+      { error: "No cached Clarity snapshot found for this view yet.", source: "cache", cacheMiss: true },
+      { status: 404 }
+    );
   }
 
   const clarityUrl = new URL(CLARITY_EXPORT_URL);

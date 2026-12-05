@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { BarChart3, RefreshCw, Clock, Users, Globe2, AlertTriangle } from "lucide-react";
 import { authedFetch } from "../lib/authed-fetch";
 
@@ -76,15 +76,16 @@ export default function ClarityAnalyticsPanel({ supabase }: { supabase: any }) {
 
   const dims = [dim1, dim2, dim3].filter(Boolean) as Dimension[];
 
-  const fetchClarity = async () => {
+  const loadSnapshot = useCallback(async (cacheOnly: boolean) => {
     setLoading(true);
-    setError(null);
+    if (!cacheOnly) setError(null);
     try {
       const params = new URLSearchParams();
       params.set("numOfDays", String(numOfDays));
       if (dim1) params.set("dimension1", dim1);
       if (dim2) params.set("dimension2", dim2);
       if (dim3) params.set("dimension3", dim3);
+      if (cacheOnly) params.set("cacheOnly", "1");
 
       const res = await authedFetch(supabase, `/api/clarity?${params.toString()}`);
       const fetchedAtHeader = res.headers.get("x-clarity-fetched-at");
@@ -97,17 +98,21 @@ export default function ClarityAnalyticsPanel({ supabase }: { supabase: any }) {
       }
 
       if (!res.ok) {
+        if (cacheOnly && body?.source === "cache") {
+          // No saved snapshot yet — leave panel ready for manual Fetch.
+          return;
+        }
         const msg =
           (body && (body.error || body.message)) ||
           `Request failed (HTTP ${res.status})`;
         if (res.status === 401 && body?.source === "auth") {
           setError(msg);
         } else if (res.status === 401 || res.status === 403) {
-          setError("Clarity token missing/invalid — check CLARITY_API_TOKEN in .env and restart the server.");
+          setError("Clarity token missing/invalid – check CLARITY_API_TOKEN in .env and restart the server.");
         } else if (res.status === 429) {
-          setError("Daily quota exceeded — Clarity allows 10 export requests per project per day (resets at 00:00 UTC). Try again tomorrow.");
+          setError("Daily quota exceeded – Clarity allows 10 export requests per project per day (resets at 00:00 UTC). Try again tomorrow.");
         } else if (res.status === 500 && /CLARITY_API_TOKEN/.test(msg)) {
-          setError("Clarity token missing — set CLARITY_API_TOKEN in .env and restart the server.");
+          setError("Clarity token missing – set CLARITY_API_TOKEN in .env and restart the server.");
         } else {
           setError(msg);
         }
@@ -115,11 +120,10 @@ export default function ClarityAnalyticsPanel({ supabase }: { supabase: any }) {
       }
 
       if (!Array.isArray(body)) {
-        setError("Unexpected response format from Clarity API.");
+        if (!cacheOnly) setError("Unexpected response format from Clarity API.");
         return;
       }
 
-      // Summary from Traffic metric
       let sessions = 0;
       let users = 0;
       for (const metric of body as ClarityMetric[]) {
@@ -139,12 +143,22 @@ export default function ClarityAnalyticsPanel({ supabase }: { supabase: any }) {
         metrics: body as ClarityMetric[],
         fetchedAt: fetchedAtHeader ? new Date(fetchedAtHeader) : new Date(),
         summary: summaryParts.join(' · '),
+        cached: res.headers.get("x-clarity-cached") === "1",
       });
+      setError(null);
     } catch (err: any) {
-      setError(`Network error: ${err.message}`);
+      if (!cacheOnly) setError(`Network error: ${err.message}`);
     } finally {
       setLoading(false);
     }
+  }, [supabase, numOfDays, dim1, dim2, dim3]);
+
+  useEffect(() => {
+    void loadSnapshot(true);
+  }, [loadSnapshot]);
+
+  const fetchClarity = async () => {
+    await loadSnapshot(false);
   };
 
   const renderDimensionSelect = (

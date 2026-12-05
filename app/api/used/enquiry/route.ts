@@ -6,6 +6,7 @@ export async function POST(req: Request) {
     const body = await req.json();
     const {
       vehicleId,
+      vehicleSlug,
       vehicleTitle,
       customerName,
       customerPhone,
@@ -31,6 +32,7 @@ export async function POST(req: Request) {
 
     const fullMessage = [
       `Vehicle: ${vehicleTitle || "Used EV"} (ID: ${vehicleId || "N/A"})`,
+      vehicleSlug ? `Slug: ${vehicleSlug}` : null,
       `Request: ${typeLabel}`,
       preferredDate ? `Preferred Date: ${preferredDate}` : null,
       preferredTime ? `Preferred Slot: ${preferredTime}` : null,

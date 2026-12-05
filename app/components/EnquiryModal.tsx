@@ -5,14 +5,24 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, Sparkles } from "lucide-react";
 import EnquiryForm from "./EnquiryForm";
 
+type EnquiryMeta = {
+  source?: string;
+  slug?: string;
+  pageType?: "catalog" | "product" | "used" | "general";
+};
+
 export default function EnquiryModal() {
   const [isOpen, setIsOpen] = useState(false);
   const [source, setSource] = useState("General Enquiry");
+  const [slug, setSlug] = useState("");
+  const [pageType, setPageType] = useState<EnquiryMeta["pageType"]>("general");
 
   useEffect(() => {
     const handler = (e: Event) => {
-      const detail = (e as CustomEvent<{ source?: string }>).detail;
+      const detail = (e as CustomEvent<EnquiryMeta>).detail;
       setSource(detail?.source || "General Enquiry");
+      setSlug(detail?.slug || "");
+      setPageType(detail?.pageType || "general");
       setIsOpen(true);
     };
     window.addEventListener("open-enquiry-modal", handler);
@@ -80,6 +90,8 @@ export default function EnquiryModal() {
             <div className="overflow-y-auto flex-1 px-6 py-5 bg-white text-ink">
               <EnquiryForm
                 source={source}
+                slug={slug}
+                pageType={pageType}
                 compact
                 buttonText="Send Enquiry"
               />
@@ -92,6 +104,7 @@ export default function EnquiryModal() {
 }
 
 // Helper to trigger from anywhere
-export const triggerEnquiryModal = (source: string) => {
-  window.dispatchEvent(new CustomEvent("open-enquiry-modal", { detail: { source } }));
+export const triggerEnquiryModal = (source: string | EnquiryMeta) => {
+  const detail: EnquiryMeta = typeof source === "string" ? { source } : source;
+  window.dispatchEvent(new CustomEvent("open-enquiry-modal", { detail }));
 };

@@ -52,6 +52,7 @@ export default function UsedEnquiryModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           vehicleId: vehicle.id,
+          vehicleSlug: vehicle.slug,
           vehicleTitle: vehicle.title,
           customerName: name,
           customerPhone: phone,

@@ -69,6 +69,14 @@ export default function LeadsPanel({ supabase, userId }: { supabase: any; userId
 
   const pendingCount = leads.filter((l) => !l.assisted_by).length;
 
+  const getLeadMeta = (lead: Lead) => {
+    const src = (lead.source || "").toLowerCase();
+    const kind = src.startsWith("used ev") ? "used" : (src.startsWith("product") ? "product" : (src.startsWith("catalog") ? "catalog" : "other"));
+    const slugMatch = (lead.message || "").match(/(?:^|\|\s)Slug:\s*([^|]+)/i);
+    const slug = slugMatch ? slugMatch[1].trim() : "";
+    return { kind, slug };
+  };
+
   if (loading) return <div className="text-center py-12 text-ink-mute">Loading leads...</div>;
 
   return (

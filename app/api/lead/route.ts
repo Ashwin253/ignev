@@ -85,11 +85,27 @@ async function sendPushNotification(title: string, bodyText: string) {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { name, phone, pincode, interest, message, source } = body;
+    const { name, phone, pincode, interest, message, source, slug, pageType } = body;
 
     if (!supabaseEnabled()) {
       return NextResponse.json({ ok: true, note: "Supabase not configured" });
     }
+
+    const cleanSlug = typeof slug === "string" ? slug.trim() : "";
+    const cleanPageType = typeof pageType === "string" ? pageType.trim().toLowerCase() : "";
+    const inferredPageType =
+      cleanPageType ||
+      (cleanSlug ? "product" : (typeof source === "string" && /used/i.test(source) ? "used" : "catalog"));
+    const sourceLabel =
+      inferredPageType === "used"
+        ? `Used EV${source ? ` | ${source}` : ""}`
+        : inferredPageType === "product"
+          ? `Product Page${source ? ` | ${source}` : ""}`
+          : inferredPageType === "catalog"
+            ? `Catalog${source ? ` | ${source}` : ""}`
+            : (source || "get-assist");
+
+    const finalMessage = [cleanSlug ? `Slug: ${cleanSlug}` : null, message || ""].filter(Boolean).join(" | ");
 
     // Insert the lead
     const { error } = await supabase.from("leads").insert({
@@ -97,8 +113,8 @@ export async function POST(req: Request) {
       phone: phone || "",
       pincode: pincode || "",
       interest: interest || "",
-      message: message || "",
-      source: source || "get-assist",
+      message: finalMessage,
+      source: sourceLabel,
     });
 
     if (error) {

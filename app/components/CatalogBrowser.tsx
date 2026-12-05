@@ -110,7 +110,7 @@ function VehicleRow({ item }: { item: CatalogItem }) {
           >
             <GitCompare size={18} />
           </button>
-          <button onClick={() => triggerEnquiryModal(label)} className={btn("primary", "md")}>
+          <button onClick={() => triggerEnquiryModal({ source: `Catalog Enquiry: ${label}`, slug, pageType: "catalog" })} className={btn("primary", "md")}>
             Enquire <Send size={14} />
           </button>
         </div>

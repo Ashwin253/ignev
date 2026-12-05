@@ -10,6 +10,8 @@ import { trackSmartEvent, SMART_EVENTS } from "../lib/clarity-events";
 
 interface EnquiryFormProps {
   source: string;
+  slug?: string;
+  pageType?: "catalog" | "product" | "used" | "general";
   title?: string;
   subtitle?: string;
   buttonText?: string;
@@ -20,6 +22,8 @@ interface EnquiryFormProps {
 
 export default function EnquiryForm({
   source,
+  slug = "",
+  pageType = "general",
   title = "Enquire Now",
   subtitle = "Get in touch with our experts to learn more.",
   buttonText = "Send Enquiry",
@@ -38,6 +42,7 @@ export default function EnquiryForm({
     const formData = new FormData(e.currentTarget);
     // Save to Supabase
     try {
+      const interestVal = String(formData.get("interest") || "");
       await fetch("/api/lead", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -45,16 +50,18 @@ export default function EnquiryForm({
           name: formData.get("name") || "",
           phone: formData.get("phone") || "",
           pincode: formData.get("pincode") || "",
-          interest: formData.get("interest") || "",
+          interest: interestVal || source,
           message: "",
           source: formData.get("source") || source,
+          slug: formData.get("slug") || slug,
+          pageType: formData.get("pageType") || pageType,
         }),
       });
     } catch {}
     // Send to Formspree (non-blocking)
     handleSubmit(e);
     // Track Smart Event in Microsoft Clarity
-    trackSmartEvent(SMART_EVENTS.TEST_DRIVE_INQUIRY, { source });
+    trackSmartEvent(SMART_EVENTS.TEST_DRIVE_INQUIRY, { source, slug, pageType });
     // Show success immediately (Supabase saved)
     setSubmitted(true);
   };
@@ -95,6 +102,8 @@ export default function EnquiryForm({
 
       <form onSubmit={onSubmit} className="space-y-3.5">
         <input type="hidden" name="source" value={source} />
+        <input type="hidden" name="slug" value={slug} />
+        <input type="hidden" name="pageType" value={pageType} />
 
         {/* Name */}
         <div>

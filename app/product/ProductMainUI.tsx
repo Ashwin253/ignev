@@ -139,8 +139,8 @@ export default function ProductMainUI({ item, slug, dbFuelPrices = [], content =
   const cleanPrice = (val?: string | null) => val? val.replace(/[₹,a-zA-Z\s]/g, "") : "";
   const activeVariant = activeVariants?.[selectedIndex];
   const openOfferEnquiry = (offer: "Latest Offers" | "Exchange Benefits" | "EMI Offers") => {
-    const vehicle = `${item.brand} ${item.title}${activeVariant?.modelName ? ` – ${activeVariant.modelName}` : ""}`;
-    triggerEnquiryModal(`${offer}: ${vehicle}`);
+    const vehicle = `${item.brand} ${item.title}${activeVariant?.modelName ? ` - ${activeVariant.modelName}` : ""}`;
+    triggerEnquiryModal({ source: `${offer}: ${vehicle}`, slug: item.slug, pageType: "product" });
   };
   const isPriceBlank = activeVariant ? (activeVariant.price === "" || activeVariant.price === null || activeVariant.price === undefined) : false;
   const isFuture = useMemo(() => {
@@ -274,7 +274,7 @@ export default function ProductMainUI({ item, slug, dbFuelPrices = [], content =
     }
 
     const timer = setTimeout(() => {
-      triggerEnquiryModal(`Latest Offers: ${item.brand} ${item.title}`);
+      triggerEnquiryModal({ source: `Latest Offers: ${item.brand} ${item.title}`, slug: item.slug, pageType: "product" });
       try {
         sessionStorage.setItem(sessionKey, "true");
       } catch (_) {}

@@ -225,7 +225,7 @@ export default function VehicleCard({
           </Link>
           <button
             type="button"
-            onClick={() => triggerEnquiryModal(label)}
+            onClick={() => triggerEnquiryModal({ source: `Catalog Enquiry: ${label}`, slug, pageType: "catalog" })}
             className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-brand text-[13px] font-bold text-white transition hover:bg-brand-deep active:scale-[0.97]"
           >
             Enquire <Send size={13} />

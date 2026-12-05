@@ -72,6 +72,7 @@ export default function ClarityAnalyticsPanel({ supabase }: { supabase: any }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<LoadedResult | null>(null);
+  const [resultView, setResultView] = useState<"cards" | "table">("table");
 
   const dims = [dim1, dim2, dim3].filter(Boolean) as Dimension[];
 
@@ -137,7 +138,7 @@ export default function ClarityAnalyticsPanel({ supabase }: { supabase: any }) {
       setResult({
         metrics: body as ClarityMetric[],
         fetchedAt: fetchedAtHeader ? new Date(fetchedAtHeader) : new Date(),
-        summary: summaryParts.join(" · "),
+        summary: summaryParts.join(' · '),
       });
     } catch (err: any) {
       setError(`Network error: ${err.message}`);
@@ -184,7 +185,7 @@ export default function ClarityAnalyticsPanel({ supabase }: { supabase: any }) {
           </div>
           <div className="flex items-center gap-2 text-xs font-bold text-slate-500 bg-slate-100 rounded-xl px-3 py-2 border border-slate-200">
             <Clock size={13} className="text-emerald-700" />
-            Clarity API allows 10 requests/day — data covers the last 1–3 days only
+            Clarity API allows 10 requests/day · cached for 7 days · data covers last 1-3 days only
           </div>
         </div>
 
@@ -203,7 +204,7 @@ export default function ClarityAnalyticsPanel({ supabase }: { supabase: any }) {
                       : "bg-white text-slate-600 hover:bg-slate-50"
                   }`}
                 >
-                  {d * 24}h
+                  {d} {d === 1 ? "day" : "days"}
                 </button>
               ))}
             </div>
@@ -253,8 +254,20 @@ export default function ClarityAnalyticsPanel({ supabase }: { supabase: any }) {
             <div className="flex items-center gap-2 text-xs font-bold text-emerald-800">
               <Clock size={13} />
               Fetched at {result.fetchedAt.toLocaleString()}
-              {result.cached ? " · cached" : ""}
+              {result.cached ? ' · cached snapshot' : ''}
             </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <label className="text-xs font-bold text-slate-500">View</label>
+            <select
+              value={resultView}
+              onChange={(e) => setResultView(e.target.value as "cards" | "table")}
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer focus:border-slate-900"
+            >
+              <option value="table">Table</option>
+              <option value="cards">Cards</option>
+            </select>
           </div>
 
           {/* Metric cards */}
@@ -269,7 +282,7 @@ export default function ClarityAnalyticsPanel({ supabase }: { supabase: any }) {
               </p>
             </div>
           ) : (
-          <div className="grid gap-6 xl:grid-cols-2">
+          <div className={resultView === "cards" ? "grid gap-6 xl:grid-cols-2" : "grid gap-6"}>
             {result.metrics.map((metric, idx) => {
               const rows = Array.isArray(metric.information)
                 ? sortByNumericDesc(metric.information).slice(0, 1000)

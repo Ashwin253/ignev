@@ -9,6 +9,7 @@ import DeferredGlobalWidgets from "./components/DeferredGlobalWidgets";
 import EnquiryModal from "./components/EnquiryModal";
 import ClarityScript from "./components/ClarityScript";
 import AppwriteTracking from "./components/AppwriteTracking";
+import AppwriteSetup from "./components/AppwriteSetup";
 import PageTracker from "./components/PageTracker";
 import FloatingMobileNav from "./components/FloatingMobileNav";
 import ScrollToTop from "./components/ScrollToTop";
@@ -75,9 +76,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" className={`${display.variable} ${body.variable} h-full antialiased`} style={{ colorScheme: "only light" }}>
       <head>
-        <Script src="https://www.googletagmanager.com/gtm.js?id=GTM-5GGT76LP" strategy="afterInteractive" />
-        <Script src="https://www.googletagmanager.com/gtm.js?id=GTM-5SRW277B" strategy="afterInteractive" />
-        <Script id="gtm-init" strategy="afterInteractive">
+        <Script src="https://www.googletagmanager.com/gtm.js?id=GTM-5GGT76LP" strategy="lazyOnload" />
+        <Script src="https://www.googletagmanager.com/gtm.js?id=GTM-5SRW277B" strategy="lazyOnload" />
+        <Script id="gtm-init" strategy="lazyOnload">
           {`
             window.dataLayer = window.dataLayer || [];
             function gtag(){dataLayer.push(arguments);}
@@ -106,6 +107,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5GGT76LP" height="0" width="0" style={{display:"none",visibility:"hidden"}}></iframe></noscript>
         <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5SRW277B" height="0" width="0" style={{display:"none",visibility:"hidden"}}></iframe></noscript>
         <ClarityScript />
+        <AppwriteSetup />
         <AppwriteTracking />
         <PageTracker />
         <FeedbackProvider>

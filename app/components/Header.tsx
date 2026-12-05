@@ -6,14 +6,13 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Check, ChevronDown, Download, Heart, Menu, Search, Share, Smartphone, Sparkles, User, X } from "lucide-react";
-import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
-import { auth } from "../lib/firebaseClient";
 import { DISCOVER, SERVICES, TOOLS, VEHICLE_TYPES } from "../lib/nav";
 import { useShortlist } from "../context/ShortlistContext";
 import { toast } from "../lib/toast";
 import LocationSelector from "./LocationSelector";
 
 type MegaKey = "explore" | "tools" | "services" | null;
+type HeaderUser = { displayName: string | null; photoURL: string | null };
 
 const openPalette = () => window.dispatchEvent(new CustomEvent("open-command-palette"));
 
@@ -22,14 +21,24 @@ export default function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [mega, setMega] = useState<MegaKey>(null);
-  const [user, setUser] = useState<FirebaseUser | null>(null);
+  const [user, setUser] = useState<HeaderUser | null>(null);
   const [mobileSection, setMobileSection] = useState<string | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { slugs } = useShortlist();
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => setUser(u));
-    return () => unsub();
+    let unsubscribe: (() => void) | undefined;
+    let cancelled = false;
+    const idle = window.setTimeout(() => {
+      Promise.all([import("firebase/auth"), import("../lib/firebaseAuthClient")]).then(([{ onAuthStateChanged }, { auth }]) => {
+        if (!cancelled) unsubscribe = onAuthStateChanged(auth, (u) => setUser(u));
+      });
+    }, 1500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(idle);
+      unsubscribe?.();
+    };
   }, []);
 
   useEffect(() => {

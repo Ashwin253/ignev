@@ -7,7 +7,7 @@ import { Plus, Pencil, Trash2, LogOut, Save, X, Loader2, ChevronDown, ChevronUp,
 import type { EvListingRow, EvVariantRow } from "../lib/supabase";
 import CropModal from "./CropModal";
 import LeadsPanel from "./LeadsPanel";
-import AnalyticsPanel from "./AnalyticsPanel";
+import AppwriteAnalyticsPanel from "./AppwriteAnalyticsPanel";
 import ClarityAnalyticsPanel from "./ClarityAnalyticsPanel";
 import MapPanel from "./MapPanel";
 import FuelPricesPanel from "./FuelPricesPanel";
@@ -464,7 +464,7 @@ export default function TeamDashboard({ supabaseUrl, supabaseAnonKey }: { supaba
   const [listingsSubTab, setListingsSubTab] = useState<"editor" | "pricing" | "brands" | "ratings">("editor");
   const [enquiriesSubTab, setEnquiriesSubTab] = useState<"general" | "foryou">("general");
   const [approvalsSubTab, setApprovalsSubTab] = useState<"b2b" | "vehicle">("b2b");
-  const [analyticsSubTab, setAnalyticsSubTab] = useState<"supabase" | "clarity">("supabase");
+  const [analyticsSubTab, setAnalyticsSubTab] = useState<"appwrite" | "clarity">("appwrite");
   const [selectedModelId, setSelectedModelId] = useState<string>("");
   const [selectedBrand, setSelectedBrand] = useState<string>("");
   const [tableBrandFilter, setTableBrandFilter] = useState<string>("");
@@ -2171,15 +2171,15 @@ export default function TeamDashboard({ supabaseUrl, supabaseAnonKey }: { supaba
           />
         )}
         {activeSection === "prices" && <FuelPricesPanel supabase={supabase} userEmail={user.email || ""} />}
-        {/* ── Analytics (Supabase + Clarity sub-tabs) ── */}
+        {/* ── Analytics (Appwrite + Clarity sub-tabs) ── */}
         {activeSection === "analytics" && (
           <div>
             <div className="flex flex-wrap items-center gap-2 mb-6 bg-slate-100/90 p-1.5 rounded-2xl border border-slate-200/80 w-fit shadow-xs">
               <button
-                onClick={() => setAnalyticsSubTab("supabase")}
-                className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer ${analyticsSubTab === "supabase" ? "bg-white text-ink shadow-md" : "text-slate-600 hover:text-slate-900 hover:bg-white/70"}`}
+                onClick={() => setAnalyticsSubTab("appwrite")}
+                className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer ${analyticsSubTab === "appwrite" ? "bg-white text-ink shadow-md" : "text-slate-600 hover:text-slate-900 hover:bg-white/70"}`}
               >
-                📊 Supabase
+                📊 Appwrite
               </button>
               <button
                 onClick={() => setAnalyticsSubTab("clarity")}
@@ -2188,8 +2188,8 @@ export default function TeamDashboard({ supabaseUrl, supabaseAnonKey }: { supaba
                 📈 Clarity
               </button>
             </div>
-            {analyticsSubTab === "supabase" && <AnalyticsPanel supabase={supabase} />}
-            {analyticsSubTab === "clarity" && <ClarityAnalyticsPanel />}
+            {analyticsSubTab === "appwrite" && <AppwriteAnalyticsPanel supabase={supabase} />}
+            {analyticsSubTab === "clarity" && <ClarityAnalyticsPanel supabase={supabase} />}
           </div>
         )}
         {activeSection === "map" && <MapPanel supabase={supabase} userEmail={user.email || ""} />}

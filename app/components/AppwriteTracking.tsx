@@ -1,13 +1,6 @@
 'use client'
 
 import { useEffect } from 'react'
-import { Client, Analytics, Tracking } from 'appwrite'
-
-const client = new Client()
-  .setEndpoint('https://sgp.cloud.appwrite.io/v1')
-  .setProject('69eb6842002e75d8abe6')
-
-const tracking = new Tracking(new Analytics(client), '6b0e42c0001af1ff34e8')
 
 /**
  * Side-effect-only component that initializes Appwrite web analytics.
@@ -20,8 +13,20 @@ const tracking = new Tracking(new Analytics(client), '6b0e42c0001af1ff34e8')
  */
 export default function AppwriteTracking() {
   useEffect(() => {
-    tracking.start()
-    tracking.enableAutoDownloadTracking()
+    let cancelled = false
+    const start = () => {
+      Promise.all([import('appwrite'), import('../lib/appwrite')]).then(([{ Analytics, Tracking }, { client }]) => {
+        if (cancelled) return
+        const tracking = new Tracking(new Analytics(client), '6b0e42c0001af1ff34e8')
+        tracking.start()
+        tracking.enableAutoDownloadTracking()
+      })
+    }
+    const idle = window.setTimeout(start, 2500)
+    return () => {
+      cancelled = true
+      window.clearTimeout(idle)
+    }
   }, [])
 
   return null

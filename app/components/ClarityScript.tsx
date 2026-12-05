@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import Clarity from "@microsoft/clarity";
 
 const PROJECT_ID =
   process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID ?? "wn79e9rkpe";
@@ -14,7 +13,17 @@ const PROJECT_ID =
 export default function ClarityScript() {
   useEffect(() => {
     if (!PROJECT_ID) return;
-    Clarity.init(PROJECT_ID);
+    let cancelled = false;
+    const start = () => {
+      import("@microsoft/clarity").then(({ default: Clarity }) => {
+        if (!cancelled) Clarity.init(PROJECT_ID);
+      });
+    };
+    const idle = window.setTimeout(start, 2000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(idle);
+    };
   }, []);
 
   return null;

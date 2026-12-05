@@ -81,12 +81,11 @@ export default function UsedVehicleDetailsClient({
   };
 
   return (
-    <div className="space-y-10">
-      {/* 2-Column Main Layout: Gallery & Details (Left 1.2fr, Sidebar 0.8fr) */}
-      <div className="grid gap-8 lg:grid-cols-[1.25fr_0.85fr]">
-        {/* Left Column: Gallery & Core Details */}
-        <div className="min-w-0 space-y-8">
-          {/* Gallery with 360 & Inside/Outside photos */}
+    <div className="space-y-8 sm:space-y-10">
+      {/* 2-Column Main Layout on desktop; on mobile: photos → price → details → hub/finance */}
+      <div className="grid gap-6 sm:gap-8 lg:grid-cols-[1.25fr_0.85fr] lg:items-start">
+        {/* Gallery with 360 & Inside/Outside photos */}
+        <div className="min-w-0 lg:col-start-1 lg:row-start-1">
           <UsedVehicleGallery
             title={vehicle.title}
             images360={vehicle.images_360}
@@ -94,12 +93,94 @@ export default function UsedVehicleDetailsClient({
             photo={vehicle.photo}
             mediaImages={vehicle.media_images}
           />
+        </div>
 
+        {/* Price, hub and primary actions — shown right under the photos on mobile */}
+        <div className="min-w-0 lg:col-start-2 lg:row-start-1">
+          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-lg sm:p-6">
+            {/* Source Tag */}
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-extrabold shadow-2xs ${sourceConfig.badgeClass}`}>
+                <ShieldCheck size={13} />
+                {sourceConfig.badge}
+              </span>
+
+              <span className="text-xs font-bold text-slate-500">
+                ID: {vehicle.slug.slice(-8)}
+              </span>
+            </div>
+
+            {/* Title */}
+            <h1 className="text-xl font-black leading-tight text-slate-900 sm:text-2xl">{vehicle.title}</h1>
+            <p className="mt-1 text-xs font-semibold text-slate-500">
+              {isInventory ? `${vehicle.stock_left} ${vehicle.stock_left === 1 ? "unit" : "units"} currently available • ${vehicle.city}` : `${vehicle.odometer_km.toLocaleString()} km • ${vehicle.ownership} • ${vehicle.city}`}
+            </p>
+
+            {/* Price Row */}
+            <div className="mt-4 border-t border-slate-100 pt-4 sm:mt-5">
+              <span className="text-xs font-bold uppercase text-slate-400">Special Offer Price</span>
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="text-3xl font-black text-slate-900 sm:text-4xl">
+                  {formatUsedVehiclePrice(vehicle.price)}
+                </span>
+                {vehicle.original_price && vehicle.original_price > vehicle.price && (
+                  <span className="text-sm font-bold text-slate-400 line-through">
+                    New: {formatUsedVehiclePrice(vehicle.original_price)}
+                  </span>
+                )}
+              </div>
+
+              {savingsVsNew && (
+                <div className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-800">
+                  <Sparkles size={12} /> You save {formatUsedVehiclePrice(savingsVsNew)} vs buying new!
+                </div>
+              )}
+            </div>
+
+            {/* Primary Action Buttons (Test Drive / Visit & Enquire) */}
+            <div className="mt-5 space-y-2.5 sm:mt-6">
+              <button
+                type="button"
+                onClick={() => openAction("test_drive")}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3.5 text-sm font-extrabold text-white shadow-md transition hover:bg-emerald-700 active:scale-98"
+              >
+                <Car size={18} />
+                <span>Book Test Drive / Visit</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openAction("enquire")}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-slate-200 bg-white py-3 text-sm font-extrabold text-slate-800 transition hover:bg-slate-50 active:scale-98"
+              >
+                <Sparkles size={16} className="text-emerald-700" />
+                <span>Enquire Now</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Core details */}
+        <div className="min-w-0 space-y-5 sm:space-y-8 lg:col-start-1 lg:row-start-2">
           {/* Quick Overview Badges (Spinny Style) */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs">
+          <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xs">
             <h2 className="text-base font-extrabold text-slate-900 mb-4">{isInventory ? "Inventory Overview" : "Vehicle Overview"}</h2>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              {isInventory && <div className="rounded-2xl border border-violet-100 bg-violet-50 p-3.5"><span className="text-[11px] font-bold uppercase text-violet-500">Stock left</span><p className="mt-0.5 text-sm font-extrabold text-violet-900">{vehicle.stock_left} {vehicle.stock_left === 1 ? "unit" : "units"}</p></div>}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+              {isInventory && <>
+                <div className="rounded-2xl border border-violet-100 bg-violet-50 p-3.5"><span className="text-[11px] font-bold uppercase text-violet-500">Stock left</span><p className="mt-0.5 text-sm font-extrabold text-violet-900">{vehicle.stock_left} {vehicle.stock_left === 1 ? "unit" : "units"}</p></div>
+                <div className="rounded-2xl bg-slate-50 p-3.5 border border-slate-100">
+                  <span className="text-[11px] font-bold uppercase text-slate-400">Reg. Year</span>
+                  <p className="mt-0.5 text-sm font-extrabold text-slate-800">{vehicle.reg_month_year || vehicle.year}</p>
+                </div>
+                <div className="rounded-2xl bg-slate-50 p-3.5 border border-slate-100">
+                  <span className="text-[11px] font-bold uppercase text-slate-400">Real Range</span>
+                  <p className="mt-0.5 text-sm font-extrabold text-slate-800">~{vehicle.real_range_km || 220} km</p>
+                </div>
+                <div className="rounded-2xl bg-slate-50 p-3.5 border border-slate-100">
+                  <span className="text-[11px] font-bold uppercase text-slate-400">Location</span>
+                  <p className="mt-0.5 text-sm font-extrabold text-slate-800">{vehicle.city}</p>
+                </div>
+              </>}
               {!isInventory && <>
               <div className="rounded-2xl bg-slate-50 p-3.5 border border-slate-100">
                 <span className="text-[11px] font-bold uppercase text-slate-400">Reg. Year</span>
@@ -161,7 +242,7 @@ export default function UsedVehicleDetailsClient({
           </div>
 
           {/* EV Performance & Battery State of Health (SoH) */}
-          <div className="rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50/60 to-white p-5 sm:p-6 shadow-xs">
+          <div className="rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50/60 to-white p-4 sm:p-6 shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-emerald-100 pb-4">
               <div>
                 <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-800">
@@ -178,7 +259,7 @@ export default function UsedVehicleDetailsClient({
               </div>
             </div>
 
-            <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:mt-5 sm:grid-cols-4 sm:gap-4">
               <div className="rounded-2xl bg-white p-3.5 border border-emerald-100 shadow-2xs">
                 <span className="text-[11px] font-semibold text-slate-500">Real Driving Range</span>
                 <p className="mt-1 text-lg font-black text-slate-900">
@@ -221,7 +302,7 @@ export default function UsedVehicleDetailsClient({
           </div>
 
           {/* Spinny 200-Point Inspection Report */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs">
+          <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div>
                 <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">Quality Assurance</span>
@@ -280,7 +361,7 @@ export default function UsedVehicleDetailsClient({
 
           {/* Transparent Imperfections Tracker (Spinny Transparency standard) */}
           {vehicle.imperfections && vehicle.imperfections.length > 0 && (
-            <div className="rounded-3xl border border-amber-200 bg-amber-50/40 p-5 sm:p-6 shadow-xs">
+            <div className="rounded-3xl border border-amber-200 bg-amber-50/40 p-4 sm:p-6 shadow-xs">
               <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-amber-800">
                 <Info size={15} />
                 <span>Spinny Transparency Standard: Imperfection Log</span>
@@ -310,7 +391,7 @@ export default function UsedVehicleDetailsClient({
 
           {/* Features Checklist */}
           {vehicle.features && vehicle.features.length > 0 && (
-            <div className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs">
+            <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xs">
               <h3 className="text-base font-extrabold text-slate-900 mb-3">Key Features &amp; Equipment</h3>
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {vehicle.features.map((feat, idx) => (
@@ -325,7 +406,7 @@ export default function UsedVehicleDetailsClient({
 
           {/* Inside & Outside Photo Inspection Gallery */}
           {mediaImages.length > 0 && (
-            <div className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs">
+            <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xs">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4 mb-4">
                 <div>
                   <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-700">Detailed Visuals</span>
@@ -374,71 +455,13 @@ export default function UsedVehicleDetailsClient({
           )}
         </div>
 
-        {/* Right Sticky Sidebar: Pricing, Hub & CTAs */}
-        <div className="min-w-0 space-y-6">
-          <div className="sticky top-24 rounded-3xl border border-slate-200 bg-white p-6 shadow-lg">
-            {/* Source Tag */}
-            <div className="mb-3 flex items-center justify-between">
-              <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-extrabold shadow-2xs ${sourceConfig.badgeClass}`}>
-                <ShieldCheck size={13} />
-                {sourceConfig.badge}
-              </span>
-
-              <span className="text-xs font-bold text-slate-500">
-                ID: {vehicle.slug.slice(-8)}
-              </span>
-            </div>
-
-            {/* Title */}
-            <h1 className="text-2xl font-black text-slate-900">{vehicle.title}</h1>
-            <p className="mt-1 text-xs font-semibold text-slate-500">
-              {isInventory ? `${vehicle.stock_left} ${vehicle.stock_left === 1 ? "unit" : "units"} currently available • ${vehicle.city}` : `${vehicle.odometer_km.toLocaleString()} km • ${vehicle.ownership} • ${vehicle.city}`}
-            </p>
-
-            {/* Price Row */}
-            <div className="mt-5 border-t border-slate-100 pt-4">
-              <span className="text-xs font-bold uppercase text-slate-400">Special Offer Price</span>
-              <div className="flex items-baseline gap-3">
-                <span className="text-3xl sm:text-4xl font-black text-slate-900">
-                  {formatUsedVehiclePrice(vehicle.price)}
-                </span>
-                {vehicle.original_price && vehicle.original_price > vehicle.price && (
-                  <span className="text-sm font-bold text-slate-400 line-through">
-                    New: {formatUsedVehiclePrice(vehicle.original_price)}
-                  </span>
-                )}
-              </div>
-
-              {savingsVsNew && (
-                <div className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-800">
-                  <Sparkles size={12} /> You save {formatUsedVehiclePrice(savingsVsNew)} vs buying new!
-                </div>
-              )}
-            </div>
-
-            {/* Primary Action Buttons (Test Drive / Visit & Enquire) */}
-            <div className="mt-6 space-y-2.5">
-              <button
-                type="button"
-                onClick={() => openAction("test_drive")}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3.5 text-sm font-extrabold text-white shadow-md transition hover:bg-emerald-700 active:scale-98"
-              >
-                <Car size={18} />
-                <span>Book Test Drive / Visit</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => openAction("enquire")}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-slate-200 bg-white py-3 text-sm font-extrabold text-slate-800 transition hover:bg-slate-50 active:scale-98"
-              >
-                <Sparkles size={16} className="text-emerald-700" />
-                <span>Enquire Now</span>
-              </button>
-            </div>
+        {/* Hub, finance & assurances (below the details on mobile) */}
+        <div className="min-w-0 lg:col-start-2 lg:row-start-2">
+          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-lg sm:p-6">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Visit &amp; finance</p>
 
             {/* Hub Location Details */}
-            <div className="mt-6 rounded-2xl bg-slate-50 p-4 border border-slate-200 text-xs">
+            <div className="mt-2 rounded-2xl bg-slate-50 p-4 border border-slate-200 text-xs">
               <div className="flex items-start gap-2">
                 <MapPin size={16} className="text-emerald-700 shrink-0 mt-0.5" />
                 <div>
@@ -452,8 +475,8 @@ export default function UsedVehicleDetailsClient({
             </div>
 
             {/* Interactive EMI Calculator Widget */}
-            <div className="mt-6 rounded-2xl border border-slate-200 p-4">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-800">
+            <div className="mt-4 rounded-2xl border border-slate-200 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-1 text-xs font-bold text-slate-800">
                 <span className="flex items-center gap-1.5">
                   <Calculator size={14} className="text-emerald-700" /> EMI Calculator
                 </span>
@@ -492,7 +515,7 @@ export default function UsedVehicleDetailsClient({
             </div>
 
             {/* Trust Assurances */}
-            <div className="mt-6 space-y-2 border-t border-slate-100 pt-4 text-xs font-semibold text-slate-600">
+            <div className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-xs font-semibold text-slate-600">
               <div className="flex items-center gap-2">
                 <Check size={14} className="text-emerald-600 shrink-0" />
                 <span>5-Day Money Back Guarantee</span>
@@ -513,10 +536,10 @@ export default function UsedVehicleDetailsClient({
       {/* Similar Certified EVs Carousel */}
       {similarVehicles.length > 0 && (
         <div className="border-t border-slate-200/80 pt-10">
-          <div className="mb-6 flex items-center justify-between">
+          <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">More Options</span>
-              <h3 className="text-2xl font-extrabold text-slate-900">Similar Used Electric Vehicles</h3>
+              <h3 className="text-xl font-extrabold text-slate-900 sm:text-2xl">Similar Used Electric Vehicles</h3>
             </div>
             <Link
               href="/used"

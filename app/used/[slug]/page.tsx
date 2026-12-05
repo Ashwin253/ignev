@@ -77,10 +77,10 @@ export default async function UsedVehiclePage({
             <Link href="/used" className="hover:text-emerald-700 transition">
               Used EVs
             </Link>
-            <ChevronRight size={13} className="text-slate-400" />
-            <span className="text-slate-600">{vehicle.city}</span>
-            <ChevronRight size={13} className="text-slate-400" />
-            <span className="text-slate-600">{vehicle.brand}</span>
+            <ChevronRight size={13} className="hidden text-slate-400 sm:block" />
+            <span className="hidden text-slate-600 sm:inline">{vehicle.city}</span>
+            <ChevronRight size={13} className="hidden text-slate-400 sm:block" />
+            <span className="hidden text-slate-600 sm:inline">{vehicle.brand}</span>
             <ChevronRight size={13} className="text-slate-400" />
             <span className="font-bold text-slate-900 line-clamp-1">{vehicle.title}</span>
           </div>

@@ -1,7 +1,7 @@
 import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ShieldCheck, BatteryCharging, RotateCw, Award, ArrowRight, Sparkles } from "lucide-react";
+import { ShieldCheck, BatteryCharging, RotateCw, Award, ArrowRight } from "lucide-react";
 import { getUsedVehicles } from "../lib/used-vehicles";
 import UsedCatalogClient from "./UsedCatalogClient";
 import { Container } from "../components/ui/kit";
@@ -26,7 +26,7 @@ export default async function UsedVehiclesPage() {
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.06),_transparent_40%),linear-gradient(180deg,#fafafa_0%,#f4fbf7_100%)] pt-24 pb-20">
       {/* Hero Header */}
-      <div className="border-b border-slate-200/60 bg-white/70 backdrop-blur-md pb-10 pt-6">
+      <div className="border-b border-slate-200/60 bg-white/70 backdrop-blur-md pb-5 pt-4 sm:pb-10 sm:pt-6">
         <Container>
           <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-end">
             <div>
@@ -34,10 +34,10 @@ export default async function UsedVehiclesPage() {
                 <ShieldCheck size={14} className="text-emerald-700" />
                 <span>Certified Pre-Owned EVs</span>
               </div>
-              <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
+              <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:mt-3 sm:text-5xl">
                 Buy Used Electric Vehicles
               </h1>
-              <p className="mt-2 max-w-2xl text-sm sm:text-base text-slate-600">
+              <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-slate-600 sm:mt-2 sm:text-base">
                 Drive home an inspected electric car or scooter with complete transparency: 360° virtual tours, verified battery health (SoH), and doorstep test drives.
               </p>
             </div>
@@ -45,7 +45,7 @@ export default async function UsedVehiclesPage() {
             {/* Direct Link to Sell EV */}
             <Link
               href="/sell-ev"
-              className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-xs font-extrabold text-slate-800 shadow-xs transition hover:border-emerald-600 hover:text-emerald-700"
+              className="hidden items-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-xs font-extrabold text-slate-800 shadow-xs transition hover:border-emerald-600 hover:text-emerald-700 sm:inline-flex"
             >
               <span>Have an EV to Sell?</span>
               <ArrowRight size={14} />
@@ -53,7 +53,7 @@ export default async function UsedVehiclesPage() {
           </div>
 
           {/* 4 Trust Badges (Spinny standard) */}
-          <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="mt-6 hidden grid-cols-2 gap-3 sm:mt-8 sm:grid sm:grid-cols-4">
             {[
               {
                 icon: ShieldCheck,
@@ -94,7 +94,7 @@ export default async function UsedVehiclesPage() {
       </div>
 
       {/* Main Catalog Section */}
-      <Container className="pt-8">
+      <Container className="pt-5 sm:pt-8">
         <Suspense fallback={<LogoLoader fullscreen={false} message="Loading certified EVs..." />}>
           <UsedCatalogClient initialVehicles={vehicles} />
         </Suspense>

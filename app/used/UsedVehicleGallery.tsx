@@ -105,12 +105,15 @@ export default function UsedVehicleGallery({
   useEffect(() => {
     if (!fullscreenOpen) return;
     document.body.dataset.usedGalleryFullscreen = "true";
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") setFullscreenOpen(false);
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => {
       delete document.body.dataset.usedGalleryFullscreen;
+      document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", closeOnEscape);
     };
   }, [fullscreenOpen]);
@@ -134,20 +137,20 @@ export default function UsedVehicleGallery({
   return (
     <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
       {/* Top Gallery View Mode Selector */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-2.5 py-2 sm:px-4 sm:py-2.5">
+        <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto whitespace-nowrap py-0.5">
           {has360 && (
             <button
               type="button"
               onClick={() => setActiveTab("360")}
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
+              className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-extrabold transition sm:px-3 sm:text-xs ${
                 activeTab === "360"
                   ? "bg-slate-900 text-white shadow-xs"
                   : "bg-white text-slate-600 hover:text-slate-900 border border-slate-200"
               }`}
             >
               <RotateCw size={13} className="text-volt" />
-              <span>360° Tour</span>
+              <span>360°<span className="hidden sm:inline"> Tour</span></span>
             </button>
           )}
 
@@ -158,7 +161,7 @@ export default function UsedVehicleGallery({
                 setActiveTab("outside");
                 setSelectedPhotoIndex(0);
               }}
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
+              className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-extrabold transition sm:px-3 sm:text-xs ${
                 activeTab === "outside"
                   ? "bg-emerald-700 text-white shadow-xs"
                   : "bg-white text-slate-600 hover:text-slate-900 border border-slate-200"
@@ -175,7 +178,7 @@ export default function UsedVehicleGallery({
                 setActiveTab("inside");
                 setSelectedPhotoIndex(0);
               }}
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
+              className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-extrabold transition sm:px-3 sm:text-xs ${
                 activeTab === "inside"
                   ? "bg-indigo-600 text-white shadow-xs"
                   : "bg-white text-slate-600 hover:text-slate-900 border border-slate-200"
@@ -191,7 +194,7 @@ export default function UsedVehicleGallery({
               setActiveTab("all");
               setSelectedPhotoIndex(0);
             }}
-            className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
+            className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-extrabold transition sm:px-3 sm:text-xs ${
               activeTab === "all"
                 ? "bg-slate-900 text-white shadow-xs"
                 : "bg-white text-slate-600 hover:text-slate-900 border border-slate-200"
@@ -205,7 +208,7 @@ export default function UsedVehicleGallery({
         <button
           type="button"
           onClick={() => setFullscreenOpen(true)}
-          className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:text-slate-900 shadow-xs"
+          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-600 hover:text-slate-900 shadow-xs"
           aria-label="Fullscreen view"
         >
           <Maximize2 size={12} />
@@ -214,7 +217,7 @@ export default function UsedVehicleGallery({
       </div>
 
       {/* Main Display Area */}
-      <div className="relative aspect-[16/10] w-full bg-slate-100 flex items-center justify-center overflow-hidden">
+      <div className="relative aspect-[4/3] w-full bg-slate-100 flex items-center justify-center overflow-hidden sm:aspect-[16/10]">
         {activeTab === "360" && has360 ? (
           <div className="relative h-full w-full flex flex-col justify-center">
             <Vehicle360Viewer images={turntableFrames} />
@@ -267,12 +270,12 @@ export default function UsedVehicleGallery({
 
       {/* Thumbnails Row */}
       {displayPhotos.length > 1 && (
-        <div className="flex w-full min-w-0 gap-2 overflow-x-auto border-t border-slate-100 bg-slate-50/50 p-3">
+        <div className="no-scrollbar flex w-full min-w-0 gap-1.5 overflow-x-auto border-t border-slate-100 bg-slate-50/50 p-2.5 sm:gap-2 sm:p-3">
           {has360 && (
             <button
               type="button"
               onClick={() => setActiveTab("360")}
-              className={`relative flex h-16 w-20 shrink-0 flex-col items-center justify-center rounded-xl border text-[10px] font-extrabold transition ${
+              className={`relative flex h-14 w-16 shrink-0 flex-col items-center justify-center rounded-xl border text-[9px] font-extrabold transition sm:h-16 sm:w-20 sm:text-[10px] ${
                 activeTab === "360"
                   ? "border-emerald-600 bg-emerald-50 text-emerald-800 ring-2 ring-emerald-500"
                   : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
@@ -290,7 +293,7 @@ export default function UsedVehicleGallery({
               onClick={() => {
                 setSelectedPhotoIndex(idx);
               }}
-              className={`relative h-16 w-20 shrink-0 overflow-hidden rounded-xl border transition ${
+              className={`relative h-14 w-16 shrink-0 overflow-hidden rounded-xl border transition sm:h-16 sm:w-20 ${
                 selectedPhotoIndex === idx && activeTab !== "360"
                   ? "border-emerald-600 ring-2 ring-emerald-500"
                   : "border-slate-200 opacity-70 hover:opacity-100"
@@ -332,6 +335,30 @@ export default function UsedVehicleGallery({
                   fill
                   className="object-contain"
                 />
+
+                {displayPhotos.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPhotoIndex((prev) => (prev > 0 ? prev - 1 : displayPhotos.length - 1))}
+                      className="absolute left-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white/20 p-2.5 text-white shadow-md backdrop-blur-sm transition hover:bg-white/35 active:scale-95 sm:left-4"
+                      aria-label="Previous photo"
+                    >
+                      <ChevronLeft size={22} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPhotoIndex((prev) => (prev < displayPhotos.length - 1 ? prev + 1 : 0))}
+                      className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white/20 p-2.5 text-white shadow-md backdrop-blur-sm transition hover:bg-white/35 active:scale-95 sm:right-4"
+                      aria-label="Next photo"
+                    >
+                      <ChevronRight size={22} />
+                    </button>
+                    <span className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-black/50 px-3 py-1 text-xs font-bold text-white">
+                      {selectedPhotoIndex + 1} / {displayPhotos.length}
+                    </span>
+                  </>
+                )}
               </div>
             )}
           </div>

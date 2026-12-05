@@ -2,13 +2,28 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
-import { Search, SlidersHorizontal, ShieldCheck, Car, Zap, Tag, ArrowRight, RotateCcw, BatteryCharging, Check } from "lucide-react";
+import { Search, SlidersHorizontal, Car, Tag, ArrowRight, RotateCcw, ChevronDown, X } from "lucide-react";
 import type { UsedVehicle } from "../lib/used-vehicles";
 import UsedVehicleCard from "./UsedVehicleCard";
 
 interface UsedCatalogClientProps {
   initialVehicles: UsedVehicle[];
 }
+
+const PRICE_LABELS: Record<string, string> = {
+  under5: "Under ₹5 Lakh",
+  "5to10": "₹5 - ₹10 Lakh",
+  "10to15": "₹10 - ₹15 Lakh",
+  above15: "Above ₹15 Lakh",
+};
+
+const SOURCE_LABELS: Record<string, string> = {
+  direct: "Evplse Assured",
+  dealer: "Dealers",
+  customer: "Direct Owners",
+};
+
+type SortOption = "featured" | "price_low" | "price_high" | "km_low" | "year_new" | "health_high";
 
 export default function UsedCatalogClient({ initialVehicles }: UsedCatalogClientProps) {
   const [vehicles] = useState<UsedVehicle[]>(initialVehicles);
@@ -19,7 +34,9 @@ export default function UsedCatalogClient({ initialVehicles }: UsedCatalogClient
   const [selectedCity, setSelectedCity] = useState<string>("all");
   const [pricePreset, setPricePreset] = useState<string>("all");
   const [minHealth, setMinHealth] = useState<number>(0);
-  const [sortBy, setSortBy] = useState<"featured" | "price_low" | "price_high" | "km_low" | "year_new" | "health_high">("featured");
+  const [sortBy, setSortBy] = useState<SortOption>("featured");
+  // Filters stay collapsed so the vehicles are the first thing visitors see.
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Derive unique options
   const brands = useMemo(() => {
@@ -47,7 +64,7 @@ export default function UsedCatalogClient({ initialVehicles }: UsedCatalogClient
 
   // Filtered & sorted vehicles
   const filteredVehicles = useMemo(() => {
-    let result = vehicles.filter((v) => {
+    const result = vehicles.filter((v) => {
       // Search query
       if (search.trim()) {
         const q = search.toLowerCase().trim();
@@ -127,12 +144,45 @@ export default function UsedCatalogClient({ initialVehicles }: UsedCatalogClient
     setSortBy("featured");
   };
 
+  const activeFilterCount = [
+    selectedSource !== "all",
+    selectedBrand !== "all",
+    selectedBodyType !== "all",
+    selectedCity !== "all",
+    pricePreset !== "all",
+    minHealth > 0,
+  ].filter(Boolean).length;
+
+  const activeChips: { key: string; label: string; clear: () => void }[] = [];
+  if (selectedSource !== "all") {
+    activeChips.push({
+      key: "source",
+      label: SOURCE_LABELS[selectedSource] ?? selectedSource,
+      clear: () => setSelectedSource("all"),
+    });
+  }
+  if (selectedBrand !== "all") {
+    activeChips.push({ key: "brand", label: selectedBrand, clear: () => setSelectedBrand("all") });
+  }
+  if (selectedCity !== "all") {
+    activeChips.push({ key: "city", label: selectedCity, clear: () => setSelectedCity("all") });
+  }
+  if (selectedBodyType !== "all") {
+    activeChips.push({ key: "body", label: selectedBodyType, clear: () => setSelectedBodyType("all") });
+  }
+  if (pricePreset !== "all") {
+    activeChips.push({ key: "price", label: PRICE_LABELS[pricePreset] ?? pricePreset, clear: () => setPricePreset("all") });
+  }
+  if (minHealth > 0) {
+    activeChips.push({ key: "health", label: `${minHealth}%+ battery health`, clear: () => setMinHealth(0) });
+  }
+
   return (
-    <div className="space-y-8">
-      {/* Search & Main Source Filter Tabs */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-4 sm:space-y-6">
+      {/* Compact toolbar: search, filter toggle and sort */}
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
         {/* Search Bar */}
-        <div className="relative flex-1 max-w-md">
+        <div className="relative">
           <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
@@ -151,39 +201,77 @@ export default function UsedCatalogClient({ initialVehicles }: UsedCatalogClient
           )}
         </div>
 
-        {/* Source Pills (Spinny / Assured vs Dealer vs Direct) */}
-        <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs">
-          {[
-            { id: "all", label: "All Used EVs", count: sourceCounts.all },
-            { id: "direct", label: "Evplse Assured", count: sourceCounts.direct },
-            { id: "dealer", label: "Dealers", count: sourceCounts.dealer },
-            { id: "customer", label: "Direct Owners", count: sourceCounts.customer },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setSelectedSource(tab.id)}
-              className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition ${
-                selectedSource === tab.id
-                  ? "bg-slate-900 text-white shadow-xs"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span
-                className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
-                  selectedSource === tab.id ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
-                }`}
-              >
-                {tab.count}
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((open) => !open)}
+            aria-expanded={filtersOpen}
+            aria-controls="used-filters"
+            className={`inline-flex items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-xs font-extrabold shadow-xs transition ${
+              filtersOpen || activeFilterCount > 0
+                ? "border-emerald-500 bg-emerald-50 text-emerald-800"
+                : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+            }`}
+          >
+            <SlidersHorizontal size={15} />
+            <span>Filters</span>
+            {activeFilterCount > 0 && (
+              <span className="rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                {activeFilterCount}
               </span>
-            </button>
-          ))}
+            )}
+            <ChevronDown size={14} className={`transition-transform ${filtersOpen ? "rotate-180" : ""}`} />
+          </button>
+
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortOption)}
+            aria-label="Sort vehicles"
+            className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-3 text-xs font-bold text-slate-700 shadow-xs outline-none focus:border-emerald-600 sm:w-auto"
+          >
+            <option value="featured">Sort: Featured</option>
+            <option value="price_low">Price: Low to High</option>
+            <option value="price_high">Price: High to Low</option>
+            <option value="km_low">KM: Lowest First</option>
+            <option value="year_new">Model Year: Newest</option>
+            <option value="health_high">Battery Health: Highest</option>
+          </select>
         </div>
       </div>
 
-      {/* Filter Chips Bar */}
-      <div className="rounded-3xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
+      {/* Collapsible filter panel — closed by default so vehicles come first */}
+      {filtersOpen && (
+        <div id="used-filters" className="rounded-3xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+          {/* Source Pills (Spinny / Assured vs Dealer vs Direct) */}
+          <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs">
+            {[
+              { id: "all", label: "All Used EVs", count: sourceCounts.all },
+              { id: "direct", label: "Evplse Assured", count: sourceCounts.direct },
+              { id: "dealer", label: "Dealers", count: sourceCounts.dealer },
+              { id: "customer", label: "Direct Owners", count: sourceCounts.customer },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setSelectedSource(tab.id)}
+                className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition ${
+                  selectedSource === tab.id
+                    ? "bg-slate-900 text-white shadow-xs"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                    selectedSource === tab.id ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
           {/* Brand */}
           <div>
             <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Brand</label>
@@ -266,40 +354,56 @@ export default function UsedCatalogClient({ initialVehicles }: UsedCatalogClient
           </div>
         </div>
 
-        {/* Sort & Quick Reset */}
-        <div className="mt-4 flex flex-wrap items-center justify-between border-t border-slate-200/80 pt-3 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-slate-500">Sort by:</span>
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 outline-none focus:border-emerald-600"
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 pt-3">
+            <button
+              type="button"
+              onClick={resetFilters}
+              disabled={activeFilterCount === 0}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 transition hover:text-emerald-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <option value="featured">Featured First</option>
-              <option value="price_low">Price: Low to High</option>
-              <option value="price_high">Price: High to Low</option>
-              <option value="km_low">KM: Lowest First</option>
-              <option value="year_new">Model Year: Newest First</option>
-              <option value="health_high">Battery Health: Highest First</option>
-            </select>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <span className="font-bold text-slate-600">
-              Showing <strong>{filteredVehicles.length}</strong> {filteredVehicles.length === 1 ? "vehicle" : "vehicles"}
-            </span>
-
-            {(selectedBrand !== "all" || selectedSource !== "all" || selectedBodyType !== "all" || selectedCity !== "all" || pricePreset !== "all" || minHealth > 0 || search) && (
-              <button
-                onClick={resetFilters}
-                className="inline-flex items-center gap-1 font-bold text-emerald-700 hover:text-emerald-800"
-              >
-                <RotateCcw size={12} /> Reset Filters
-              </button>
-            )}
+              <RotateCcw size={13} /> Reset filters
+            </button>
+            <button
+              type="button"
+              onClick={() => setFiltersOpen(false)}
+              className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-5 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-emerald-700"
+            >
+              Show {filteredVehicles.length} {filteredVehicles.length === 1 ? "vehicle" : "vehicles"}
+            </button>
           </div>
         </div>
+      )}
+
+      {/* Result count + active filters */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="font-bold text-slate-600">
+          Showing <strong>{filteredVehicles.length}</strong> {filteredVehicles.length === 1 ? "vehicle" : "vehicles"}
+        </span>
+        {activeFilterCount > 0 && (
+          <button
+            onClick={resetFilters}
+            className="inline-flex items-center gap-1 font-bold text-emerald-700 hover:text-emerald-800"
+          >
+            <RotateCcw size={12} /> Reset all
+          </button>
+        )}
       </div>
+
+      {activeChips.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {activeChips.map((chip) => (
+            <button
+              key={chip.key}
+              type="button"
+              onClick={chip.clear}
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-800 transition hover:bg-emerald-100"
+            >
+              {chip.label}
+              <X size={12} />
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Grid of Vehicles */}
       {filteredVehicles.length > 0 ? (

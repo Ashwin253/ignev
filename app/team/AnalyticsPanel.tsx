@@ -27,7 +27,7 @@ export default function AnalyticsPanel({ supabase }: { supabase?: any }) {
   } | null>(null);
 
   const [loading, setLoading] = useState(true);
-  const [period, setPeriod] = useState<Period>("30");
+  const [period, setPeriod] = useState<Period>("7");
   const [showPeriodMenu, setShowPeriodMenu] = useState(false);
 
   useEffect(() => {

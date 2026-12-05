@@ -14,8 +14,8 @@ type ClarityMetric = {
 
 // Cache snapshots in Supabase so the team panel does not burn Clarity's
 // 10 requests/project/day limit on every reload. Clarity only serves data for
-// the previous 1-3 days, so a 24h snapshot window is safely fresh.
-const CLARITY_CACHE_TTL_HOURS = 24;
+// the previous 1-3 days, so a 7-day snapshot window keeps entries fresh enough.
+const CLARITY_CACHE_TTL_HOURS = 168;
 
 const ALLOWED_DIMENSIONS = [
   "Browser",

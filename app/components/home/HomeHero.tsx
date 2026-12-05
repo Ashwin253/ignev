@@ -79,6 +79,7 @@ function renderHeroMedia(banner: HeroBannerLite, isPriority: boolean) {
         className="h-full w-full object-cover"
         loading={isPriority ? "eager" : "lazy"}
         fetchPriority={isPriority ? "high" : "auto"}
+        decoding="async"
       />
     </picture>
   );
@@ -97,10 +98,10 @@ function BannerLink({ href, className, label, children }: { href: string; classN
 }
 
 export default function HomeHero({ banners, modelCount, loading = false }: { banners: HeroBannerLite[]; modelCount: number; loading?: boolean }) {
-  const slides = (banners && banners.length ? banners : loading ? [] : FALLBACK_BANNERS).filter(
+  const slides = (banners && banners.length ? banners : FALLBACK_BANNERS).filter(
     (b) => b.imageHorizontal || b.imageVertical || b.videoUrl
   );
-  const list = slides.length ? slides : loading ? [] : FALLBACK_BANNERS;
+  const list = slides.length ? slides : FALLBACK_BANNERS;
   const [idx, setIdx] = useState(0);
   const [paused, setPaused] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -112,6 +113,19 @@ export default function HomeHero({ banners, modelCount, loading = false }: { ban
       if (timer.current) clearInterval(timer.current);
     };
   }, [paused, list.length]);
+
+  // Preload the 2nd banner after the 1st has painted so slide changes feel instant
+  // without competing with the first banner's priority fetch.
+  useEffect(() => {
+    if (list.length < 2) return;
+    const second = list[1];
+    const href = second?.imageHorizontal || second?.imageVertical;
+    if (!href || typeof window === "undefined") return;
+    const img = new window.Image();
+    img.decoding = "async";
+    img.loading = "lazy";
+    img.src = href;
+  }, [list]);
 
   const go = (d: number) => setIdx((i) => (i + d + list.length) % list.length);
   const cur = list.length ? list[idx % list.length] : FALLBACK_BANNERS[0];
@@ -127,13 +141,7 @@ export default function HomeHero({ banners, modelCount, loading = false }: { ban
     >
       <Container className="relative">
         {/* Banner: the hero */}
-        {loading ? (
-          <div className="relative h-[60svh] min-h-[320px] max-h-[720px] w-full animate-pulse overflow-hidden rounded-[1.5rem] border border-line bg-slate-200 sm:rounded-[2rem]" aria-label="Loading featured banner" aria-busy="true">
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/35 to-transparent motion-safe:animate-[shimmer_1.8s_infinite]" />
-            <div className="absolute bottom-8 left-6 h-5 w-2/3 rounded bg-white/50 sm:left-8" />
-            <div className="absolute bottom-8 right-8 hidden h-11 w-36 rounded-full bg-white/50 sm:block" />
-          </div>
-        ) : <div
+        <div
           className="group relative h-[60svh] min-h-[320px] max-h-[720px] w-full overflow-hidden rounded-[1.5rem] border border-line bg-gradient-to-br from-brand-soft to-white shadow-lift sm:rounded-[2rem]"
           onMouseEnter={() => setPaused(true)}
           onMouseLeave={() => setPaused(false)}
@@ -201,7 +209,7 @@ export default function HomeHero({ banners, modelCount, loading = false }: { ban
               </div>
             </>
           )}
-        </div>}
+        </div>
 
         {/* Headline + actions: compact row under the banner */}
         <div className="mt-8 grid items-center gap-6 lg:grid-cols-12 lg:gap-10">

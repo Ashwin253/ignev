@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { BarChart3, RefreshCw, Clock, Users, Globe2, AlertTriangle } from "lucide-react";
+import { authedFetch } from "../lib/authed-fetch";
 
 const DIMENSIONS = [
   "Browser",
@@ -27,6 +28,7 @@ interface LoadedResult {
   metrics: ClarityMetric[];
   fetchedAt: Date;
   summary: string;
+  cached?: boolean;
 }
 
 function isNumeric(v: unknown): v is number | string {
@@ -62,14 +64,13 @@ function dimensionKeys(rows: ClarityRow[], dims: Dimension[]): string[] {
   return [...present];
 }
 
-export default function ClarityAnalyticsPanel() {
+export default function ClarityAnalyticsPanel({ supabase }: { supabase: any }) {
   const [numOfDays, setNumOfDays] = useState<1 | 2 | 3>(1);
   const [dim1, setDim1] = useState<Dimension>("Device");
   const [dim2, setDim2] = useState<Dimension>("Country/Region");
   const [dim3, setDim3] = useState<Dimension>("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [tokenError, setTokenError] = useState(false);
   const [result, setResult] = useState<LoadedResult | null>(null);
 
   const dims = [dim1, dim2, dim3].filter(Boolean) as Dimension[];
@@ -77,7 +78,6 @@ export default function ClarityAnalyticsPanel() {
   const fetchClarity = async () => {
     setLoading(true);
     setError(null);
-    setTokenError(false);
     try {
       const params = new URLSearchParams();
       params.set("numOfDays", String(numOfDays));
@@ -85,7 +85,8 @@ export default function ClarityAnalyticsPanel() {
       if (dim2) params.set("dimension2", dim2);
       if (dim3) params.set("dimension3", dim3);
 
-      const res = await fetch(`/api/clarity?${params.toString()}`);
+      const res = await authedFetch(supabase, `/api/clarity?${params.toString()}`);
+      const fetchedAtHeader = res.headers.get("x-clarity-fetched-at");
 
       let body: any = null;
       try {
@@ -98,14 +99,14 @@ export default function ClarityAnalyticsPanel() {
         const msg =
           (body && (body.error || body.message)) ||
           `Request failed (HTTP ${res.status})`;
-        if (res.status === 401 || res.status === 403) {
-          setError("Clarity token missing/invalid — check CLARITY_API_TOKEN in .env");
-          setTokenError(true);
+        if (res.status === 401 && body?.source === "auth") {
+          setError(msg);
+        } else if (res.status === 401 || res.status === 403) {
+          setError("Clarity token missing/invalid — check CLARITY_API_TOKEN in .env and restart the server.");
         } else if (res.status === 429) {
           setError("Daily quota exceeded — Clarity allows 10 export requests per project per day (resets at 00:00 UTC). Try again tomorrow.");
         } else if (res.status === 500 && /CLARITY_API_TOKEN/.test(msg)) {
-          setError("Clarity token missing/invalid — check CLARITY_API_TOKEN in .env");
-          setTokenError(true);
+          setError("Clarity token missing — set CLARITY_API_TOKEN in .env and restart the server.");
         } else {
           setError(msg);
         }
@@ -124,7 +125,7 @@ export default function ClarityAnalyticsPanel() {
         if (metric.metricName === "Traffic" && Array.isArray(metric.information)) {
           for (const row of metric.information) {
             sessions += Number(row.totalSessionCount) || 0;
-            users += Number(row.totalUserCount) || 0;
+            users += Number(row.distinctUserCount ?? row.totalUserCount) || 0;
           }
         }
       }
@@ -135,7 +136,7 @@ export default function ClarityAnalyticsPanel() {
 
       setResult({
         metrics: body as ClarityMetric[],
-        fetchedAt: new Date(),
+        fetchedAt: fetchedAtHeader ? new Date(fetchedAtHeader) : new Date(),
         summary: summaryParts.join(" · "),
       });
     } catch (err: any) {
@@ -214,7 +215,7 @@ export default function ClarityAnalyticsPanel() {
 
           <button
             onClick={fetchClarity}
-            disabled={loading || tokenError}
+            disabled={loading}
             className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {loading ? (
@@ -252,10 +253,22 @@ export default function ClarityAnalyticsPanel() {
             <div className="flex items-center gap-2 text-xs font-bold text-emerald-800">
               <Clock size={13} />
               Fetched at {result.fetchedAt.toLocaleString()}
+              {result.cached ? " · cached" : ""}
             </div>
           </div>
 
           {/* Metric cards */}
+          {result.metrics.every((m) => !Array.isArray(m.information) || m.information.length === 0) ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
+              <Users size={24} className="mx-auto text-slate-300 mb-3" />
+              <p className="text-sm font-bold text-slate-600">
+                Clarity connected, but no traffic rows were returned for this period
+              </p>
+              <p className="mt-1 text-xs text-slate-400">
+                New Clarity projects or days without recorded visits return empty metric tables. Try switching to 48h/72h or check again after Clarity processes recent sessions.
+              </p>
+            </div>
+          ) : (
           <div className="grid gap-6 xl:grid-cols-2">
             {result.metrics.map((metric, idx) => {
               const rows = Array.isArray(metric.information)
@@ -325,6 +338,7 @@ export default function ClarityAnalyticsPanel() {
               );
             })}
           </div>
+          )}
         </div>
       )}
 

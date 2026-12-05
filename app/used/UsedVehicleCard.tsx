@@ -6,6 +6,7 @@ import Image from "next/image";
 import { ShieldCheck, MapPin, Gauge, BatteryCharging, Zap, RotateCw, Calendar, Sparkles, Car } from "lucide-react";
 import type { UsedVehicle } from "../lib/used-vehicles";
 import { formatUsedVehiclePrice } from "../lib/used-vehicles";
+import ListingActionButtons from "../components/ListingActionButtons";
 import UsedEnquiryModal from "./UsedEnquiryModal";
 
 interface UsedVehicleCardProps {
@@ -92,17 +93,31 @@ export default function UsedVehicleCard({ vehicle }: UsedVehicleCardProps) {
               {vehicle.rto ? <span className="text-slate-400">({vehicle.rto})</span> : null}
             </div>
           </div>
+        </Link>
 
-          {/* Details Content */}
-          <div className="p-4 sm:p-5">
+        {/* Details Content */}
+        <div className="flex-1 p-4 sm:p-5">
             {/* Title & Variant */}
             <div className="mb-2">
               <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">
                 {vehicle.brand} • {vehicle.year}
               </p>
-              <h3 className="line-clamp-1 text-base sm:text-lg font-extrabold text-slate-900 group-hover:text-emerald-700 transition">
-                {vehicle.title}
-              </h3>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-slate-600">
+                  Used
+                </span>
+                <h3 className="min-w-0 flex-1 truncate text-base font-extrabold text-slate-900 transition group-hover:text-emerald-700 sm:text-lg">
+                  {vehicle.title}
+                </h3>
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                  <Zap size={10} /> Pure EV
+                </span>
+              </div>
+
+              {/* Share & Save listing actions */}
+              <div className="mt-2">
+                <ListingActionButtons slug={vehicle.slug} label={vehicle.title} />
+              </div>
             </div>
 
             {/* Key Specs Pills */}
@@ -113,9 +128,6 @@ export default function UsedVehicleCard({ vehicle }: UsedVehicleCardProps) {
                 <span className="rounded-md bg-slate-100 px-2 py-1">{vehicle.odometer_km.toLocaleString()} km</span>
                 <span className="rounded-md bg-slate-100 px-2 py-1">{vehicle.ownership}</span>
               </>}
-              <span className="rounded-md bg-emerald-50 text-emerald-800 px-2 py-1 flex items-center gap-1">
-                <Zap size={11} /> Pure EV
-              </span>
             </div>
 
             {/* Battery Health & Range Highlight */}
@@ -158,7 +170,6 @@ export default function UsedVehicleCard({ vehicle }: UsedVehicleCardProps) {
               </div>
             </div>
           </div>
-        </Link>
 
         {/* Action Buttons (Test Drive / Enquire) */}
         <div className="grid grid-cols-2 gap-2 border-t border-slate-100 bg-slate-50/50 p-3">

@@ -4,13 +4,14 @@ import React, { useState } from "react";
 import Link from "next/link";
 import {
   ShieldCheck, BatteryCharging, Zap, MapPin, Gauge, Calendar, Award, Phone,
-  CheckCircle2, AlertCircle, Wrench, ChevronDown, ChevronUp, Share2, Heart,
+  CheckCircle2, AlertCircle, Wrench, ChevronDown, ChevronUp,
   Calculator, Sparkles, Car, Check, Info, ArrowRight, Clock, User
 } from "lucide-react";
 import type { UsedVehicle } from "../../lib/used-vehicles";
 import { formatUsedVehiclePrice } from "../../lib/used-vehicles";
 import UsedVehicleGallery from "../UsedVehicleGallery";
 import UsedEnquiryModal from "../UsedEnquiryModal";
+import ListingActionButtons from "../../components/ListingActionButtons";
 
 interface UsedVehicleDetailsClientProps {
   vehicle: UsedVehicle;
@@ -111,10 +112,23 @@ export default function UsedVehicleDetailsClient({
             </div>
 
             {/* Title */}
-            <h1 className="text-xl font-black leading-tight text-slate-900 sm:text-2xl">{vehicle.title}</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-extrabold uppercase tracking-wide text-slate-600">
+                Used
+              </span>
+              <h1 className="min-w-0 flex-1 text-xl font-black leading-tight text-slate-900 sm:text-2xl">{vehicle.title}</h1>
+              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 text-[10px] font-extrabold text-emerald-800">
+                <Zap size={11} /> Pure EV
+              </span>
+            </div>
             <p className="mt-1 text-xs font-semibold text-slate-500">
               {isInventory ? `${vehicle.stock_left} ${vehicle.stock_left === 1 ? "unit" : "units"} currently available • ${vehicle.city}` : `${vehicle.odometer_km.toLocaleString()} km • ${vehicle.ownership} • ${vehicle.city}`}
             </p>
+
+            {/* Share & Save listing actions */}
+            <div className="mt-3">
+              <ListingActionButtons slug={vehicle.slug} label={vehicle.title} />
+            </div>
 
             {/* Price Row */}
             <div className="mt-4 border-t border-slate-100 pt-4 sm:mt-5">

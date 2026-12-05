@@ -72,7 +72,7 @@ export default function ClarityAnalyticsPanel({ supabase }: { supabase: any }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<LoadedResult | null>(null);
-  const [resultView, setResultView] = useState<"cards" | "table">("table");
+  const [selectedMetric, setSelectedMetric] = useState<string>("Traffic");
 
   const dims = [dim1, dim2, dim3].filter(Boolean) as Dimension[];
 
@@ -272,20 +272,37 @@ export default function ClarityAnalyticsPanel({ supabase }: { supabase: any }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-bold text-slate-500">View</label>
-            <select
-              value={resultView}
-              onChange={(e) => setResultView(e.target.value as "cards" | "table")}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer focus:border-slate-900"
-            >
-              <option value="table">Table</option>
-              <option value="cards">Cards</option>
-            </select>
-          </div>
+          {(() => {
+            const available = result.metrics
+              .filter((m) => Array.isArray(m.information) && m.information.length > 0)
+              .map((m) => m.metricName);
+            const active = available.includes(selectedMetric) ? selectedMetric : (available[0] || selectedMetric);
+            const metric = result.metrics.find((m) => m.metricName === active) || result.metrics[0];
+            const rows = metric && Array.isArray(metric.information) ? sortByNumericDesc(metric.information).slice(0, 1000) : [];
+            const dimCols = rows.length ? dimensionKeys(rows, dims) : [];
+            const metricCols = rows.length ? Object.keys(rows[0]).filter((k) => !dimCols.includes(k)) : [];
+            const columns = [...metricCols, ...dimCols];
+            const allEmpty = result.metrics.every((m) => !Array.isArray(m.information) || m.information.length === 0);
+            return (
+              <>
+                <div className="flex flex-wrap items-end gap-3">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-bold text-slate-500">Metric</label>
+                    <select
+                      value={active}
+                      onChange={(e) => setSelectedMetric(e.target.value)}
+                      className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer focus:border-slate-900 min-w-[220px]"
+                    >
+                      {(available.length ? available : result.metrics.map((m) => m.metricName)).map((name) => {
+                        const labels: Record<string,string> = { DeadClickCount:'Dead Clicks', ExcessiveScroll:'Excessive Scroll', RageClickCount:'Rage Clicks', QuickbackClick:'Quick Back Clicks', ScriptErrorCount:'Script Errors', ErrorClickCount:'Error Clicks', Traffic:'Traffic' };
+                        return <option key={name} value={name}>{labels[name] || prettyKey(name)}</option>;
+                      })}
+                    </select>
+                  </div>
+                  <p className="text-[11px] text-slate-400 pb-2">Showing one metric at a time. Pick Dead Clicks, Rage Clicks, Scroll, Traffic, etc.</p>
+                </div>
 
-          {/* Metric cards */}
-          {result.metrics.every((m) => !Array.isArray(m.information) || m.information.length === 0) ? (
+                {allEmpty ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
               <Users size={24} className="mx-auto text-slate-300 mb-3" />
               <p className="text-sm font-bold text-slate-600">
@@ -296,76 +313,54 @@ export default function ClarityAnalyticsPanel({ supabase }: { supabase: any }) {
               </p>
             </div>
           ) : (
-          <div className={resultView === "cards" ? "grid gap-6 xl:grid-cols-2" : "grid gap-6"}>
-            {result.metrics.map((metric, idx) => {
-              const rows = Array.isArray(metric.information)
-                ? sortByNumericDesc(metric.information).slice(0, 1000)
-                : [];
-              if (rows.length === 0) return null;
-              const dimCols = dimensionKeys(rows, dims);
-              const metricCols = Object.keys(rows[0]).filter(
-                (k) => !dimCols.includes(k)
-              );
-              const columns = [...metricCols, ...dimCols];
-              return (
-                <div
-                  key={`${metric.metricName}-${idx}`}
-                  className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden"
-                >
-                  <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-5 py-3">
-                    <h3 className="text-sm font-extrabold text-slate-900">
-                      {metric.metricName}
-                    </h3>
-                    <span className="text-[11px] font-bold text-slate-400">
-                      {rows.length} row{rows.length === 1 ? "" : "s"}
-                    </span>
-                  </div>
-                  <div className="max-h-96 overflow-auto">
-                    <table className="w-full text-xs">
-                      <thead className="sticky top-0 bg-white border-b border-slate-200">
-                        <tr>
-                          {columns.map((col) => (
-                            <th
-                              key={col}
-                              className={`px-4 py-2 text-left font-bold whitespace-nowrap ${
-                                dimCols.includes(col)
-                                  ? "text-emerald-800 bg-emerald-50"
-                                  : "text-slate-500"
-                              }`}
-                            >
-                              {prettyKey(col)}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {rows.map((row, rIdx) => (
-                          <tr
-                            key={rIdx}
-                            className="border-b border-slate-50 last:border-0 hover:bg-slate-50"
-                          >
-                            {columns.map((col) => (
-                              <td
-                                key={col}
-                                className={`px-4 py-2 whitespace-nowrap ${
-                                  dimCols.includes(col)
-                                    ? "font-bold text-emerald-700"
-                                    : "text-slate-700"
-                                }`}
-                              >
-                                {String(row[col] ?? "—")}
-                              </td>
+                  <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                    <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-5 py-3">
+                      <h3 className="text-sm font-extrabold text-slate-900">
+                        {metric?.metricName || active}
+                      </h3>
+                      <span className="text-[11px] font-bold text-slate-400">
+                        {rows.length} row{rows.length === 1 ? "" : "s"}
+                      </span>
+                    </div>
+                    {rows.length === 0 ? (
+                      <div className="p-8 text-center text-sm text-slate-500">No rows for this metric.</div>
+                    ) : (
+                      <div className="max-h-[32rem] overflow-auto">
+                        <table className="w-full text-xs">
+                          <thead className="sticky top-0 bg-white border-b border-slate-200">
+                            <tr>
+                              {columns.map((col) => (
+                                <th
+                                  key={col}
+                                  className={`px-4 py-2 text-left font-bold whitespace-nowrap ${dimCols.includes(col) ? "text-emerald-800 bg-emerald-50" : "text-slate-500"}`}
+                                >
+                                  {prettyKey(col)}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {rows.map((row, rIdx) => (
+                              <tr key={rIdx} className="border-b border-slate-50 last:border-0 hover:bg-slate-50">
+                                {columns.map((col) => (
+                                  <td
+                                    key={col}
+                                    className={`px-4 py-2 whitespace-nowrap ${dimCols.includes(col) ? "font-bold text-emerald-700" : "text-slate-700"}`}
+                                  >
+                                    {String((row as any)[col] ?? "—")}
+                                  </td>
+                                ))}
+                              </tr>
                             ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
                   </div>
-                </div>
-              );
-            })}
-          </div>
-          )}
+                )}
+              </>
+            );
+          })()}
         </div>
       )}
 

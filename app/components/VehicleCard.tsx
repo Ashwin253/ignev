@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, BadgeCheck, BatteryCharging, CalendarClock, GitCompare, Heart, Play, ImageIcon, Send, Truck, Zap, Gauge } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, BatteryCharging, CalendarClock, Check, GitCompare, Heart, Play, ImageIcon, Send, Share2, Truck, Zap, Gauge } from "lucide-react";
 import { triggerEnquiryModal } from "./EnquiryModal";
 import { useCompare } from "../context/CompareContext";
 import { useShortlist } from "../context/ShortlistContext";
@@ -46,6 +46,7 @@ export default function VehicleCard({
   compact?: boolean;
 }) {
   const [playing, setPlaying] = useState(false);
+  const [shared, setShared] = useState(false);
   const { isInCompare, addToCompare, removeFromCompare } = useCompare();
   const shortlist = useShortlist();
 
@@ -64,6 +65,23 @@ export default function VehicleCard({
 
   const lakh = priceLowLakh(item);
   const emi = showEmi && lakh > 0 && launched ? emiPerMonth(lakh * 100000 * 0.8) : 0;
+
+  const shareProduct = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const url = `${window.location.origin}/product/${slug}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: label, text: `Check out ${label} on EVPLSE`, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setShared(true);
+      window.setTimeout(() => setShared(false), 1800);
+    } catch {
+      /* ignore */
+    }
+  };
 
   return (
     <article
@@ -140,17 +158,27 @@ export default function VehicleCard({
 
         {/* Bottom controls */}
         <div className="absolute bottom-3 left-3 right-3 z-30 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => (inCompare ? removeFromCompare(slug) : addToCompare(slug))}
-            aria-pressed={inCompare}
-            className={cx(
-              "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[11px] font-bold backdrop-blur-md transition active:scale-95",
-              inCompare ? "bg-brand text-white" : "bg-white/90 text-ink hover:bg-white",
-            )}
-          >
-            <GitCompare size={13} /> {inCompare ? "Added" : "Compare"}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => (inCompare ? removeFromCompare(slug) : addToCompare(slug))}
+              aria-pressed={inCompare}
+              className={cx(
+                "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[11px] font-bold backdrop-blur-md transition active:scale-95",
+                inCompare ? "bg-brand text-white" : "bg-white/90 text-ink hover:bg-white",
+              )}
+            >
+              <GitCompare size={13} /> {inCompare ? "Added" : "Compare"}
+            </button>
+            <button
+              type="button"
+              onClick={shareProduct}
+              aria-label={`Share ${label}`}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/90 px-3 text-[11px] font-bold text-ink backdrop-blur-md transition hover:bg-white active:scale-95"
+            >
+              {shared ? <Check size={13} className="text-brand" /> : <Share2 size={13} />} {shared ? "Copied" : "Share"}
+            </button>
+          </div>
           {videoUrl && (
             <button
               type="button"

@@ -5,12 +5,11 @@ import dynamic from "next/dynamic";
 import BatterySelector from "./BatterySelector";
 import EnquiryTrigger from "./EnquiryTrigger";
 import { triggerEnquiryModal } from "../components/EnquiryModal";
-import CompareButton from "./CompareButton";
 import Link from "next/link";
 import Image from "next/image";
 import {
   ArrowLeft, Gauge, Tag, Shield, RefreshCw, Calculator,
-  BatteryCharging, Fuel, Zap, ChevronDown, Share2, Navigation, X, MapPin,
+  BatteryCharging, Fuel, Zap, ChevronDown, Navigation, X, MapPin,
 } from "lucide-react";
 import type { EvListing } from "../lib/wordpress";
 import { useProductSelection } from "./ProductSelectionProvider";
@@ -113,7 +112,6 @@ export default function ProductMainUI({ item, slug, dbFuelPrices = [], content =
   const { selectedIndex, showBaas, activeVariants, setSelectedIndex: onSelect, setShowBaas: onToggleBaas } = useProductSelection();
   const [activeTab, setActiveTab] = useState<TabKey>("pricing");
   const [usageFilter, setUsageFilter] = useState("All");
-  const [copied, setCopied] = useState(false);
 
   const hasUsageType = useMemo(() => {
     const isVal = (val: any) => {
@@ -132,29 +130,6 @@ export default function ProductMainUI({ item, slug, dbFuelPrices = [], content =
     });
     return uniqueUsages.size > 1;
   }, [item.usage_type, activeVariants]);
-
-  const handleShare = async () => {
-    const shareData = {
-      title: `${item.brand} ${item.title} | Evezy`,
-      text: `Compare and explore ${item.brand} ${item.title} on Evezy!`,
-      url: window.location.href,
-    };
-    if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
-      try {
-        await navigator.share(shareData);
-      } catch (err) {
-        copyToClipboard();
-      }
-    } else {
-      copyToClipboard();
-    }
-  };
-
-  const copyToClipboard = () => {
-    navigator.clipboard.writeText(window.location.href);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
 
   const filteredVariants = useMemo(() => {
     const list = activeVariants.filter(v => usageFilter === "All"? true : (v.usage_type || item.usage_type || "Passenger").toLowerCase() === usageFilter.toLowerCase());
@@ -601,17 +576,6 @@ export default function ProductMainUI({ item, slug, dbFuelPrices = [], content =
             <EnergyTabContent item={item} evEfficiency={evEfficiency} dbFuelPrices={dbFuelPrices} />
           )}
         </div>
-      </div>
-
-      <div className="flex flex-col sm:flex-row gap-3">
-        <CompareButton slug={slug} name={`${item.brand} ${item.title}`} />
-        <button
-          onClick={handleShare}
-          className="flex-1 inline-flex items-center justify-center gap-2 rounded-full border border-zinc-300 bg-white px-5 py-3 text-sm font-bold text-zinc-700 hover:bg-zinc-50 transition active:scale-95 shadow-xs"
-        >
-          <Share2 size={16} />
-          {copied ? "Link Copied!" : "Share"}
-        </button>
       </div>
 
       {/* EMI Calculator Popup Modal */}

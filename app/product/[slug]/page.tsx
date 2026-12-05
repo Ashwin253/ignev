@@ -22,6 +22,8 @@ import {
 import { fetchEvListingBySlugFromSupabase, fetchEvListingsFromSupabase, fetchProductContent, fetchProductOffers, fetchVehicleMediaRatings, supabase } from "../../lib/supabase";
 import ProductGallery from "../../components/ProductGallery";
 import ProductMainUI from "../ProductMainUI";
+import CompareButton from "../CompareButton";
+import ShareButton from "../ShareButton";
 import ProductMediaRatings from "../ProductMediaRatings";
 import { ProductSelectionProvider } from "../ProductSelectionProvider";
 import MoreLikeThisSection from "../MoreLikeThisSection";
@@ -171,8 +173,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
             <div className="mb-2">
               <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-brand mb-1">{item.brand}</p>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <h1 className="text-3xl font-extrabold tracking-tight text-ink md:text-5xl">{item.title}</h1>
+                <div className="flex shrink-0 items-center gap-2">
+                  <CompareButton slug={slug} name={`${item.brand} ${item.title}`} compact />
+                  <ShareButton title={`${item.brand} ${item.title}`} text={`Check out ${item.brand} ${item.title} on EVPLSE`} compact />
+                </div>
               </div>
               <div className="mt-3 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">

@@ -61,7 +61,7 @@ export default function UsedEnquiryModal({
           testDriveMode: tab === "test_drive" ? testDriveMode : undefined,
           preferredDate: tab === "test_drive" ? date : undefined,
           preferredTime: tab === "test_drive" ? time : undefined,
-          message: message,
+          message: tab === "test_drive" ? undefined : message,
         }),
       });
 
@@ -287,16 +287,18 @@ export default function UsedEnquiryModal({
                   </div>
                 </div>
 
-                <div>
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Questions or Notes (Optional)</label>
-                  <textarea
-                    rows={2}
-                    value={message}
-                    onChange={(e) => setMessage(e.target.value)}
-                    placeholder="e.g. Can I inspect battery health live or discuss exchange bonus?"
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-800 outline-none focus:border-emerald-600"
-                  />
-                </div>
+                {tab !== "test_drive" && (
+                  <div>
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Questions or Notes (Optional)</label>
+                    <textarea
+                      rows={2}
+                      value={message}
+                      onChange={(e) => setMessage(e.target.value)}
+                      placeholder="e.g. Can I inspect battery health live or discuss exchange bonus?"
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-800 outline-none focus:border-emerald-600"
+                    />
+                  </div>
+                )}
               </div>
 
               {errorMsg && (

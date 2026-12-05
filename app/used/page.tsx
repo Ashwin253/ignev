@@ -26,7 +26,7 @@ export default async function UsedVehiclesPage() {
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.06),_transparent_40%),linear-gradient(180deg,#fafafa_0%,#f4fbf7_100%)] pt-24 pb-20">
       {/* Hero Header */}
-      <div className="border-b border-slate-200/60 bg-white/70 backdrop-blur-md pb-5 pt-4 sm:pb-10 sm:pt-6">
+      <div className="border-b border-slate-200/60 bg-white/70 backdrop-blur-md pb-3 pt-3 sm:pb-6 sm:pt-5">
         <Container>
           <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-end">
             <div>
@@ -34,12 +34,7 @@ export default async function UsedVehiclesPage() {
                 <ShieldCheck size={14} className="text-emerald-700" />
                 <span>Certified Pre-Owned EVs</span>
               </div>
-              <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:mt-3 sm:text-5xl">
-                Buy Used Electric Vehicles
-              </h1>
-              <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-slate-600 sm:mt-2 sm:text-base">
-                Drive home an inspected electric car or scooter with complete transparency: 360° virtual tours, verified battery health (SoH), and doorstep test drives.
-              </p>
+              <h1 className="sr-only">Buy Used Electric Vehicles</h1>
             </div>
 
             {/* Direct Link to Sell EV */}

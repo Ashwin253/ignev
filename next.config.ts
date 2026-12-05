@@ -15,6 +15,12 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["192.168.137.1"],
 
   images: {
+    // The platform image optimizer is metered per source image and, once the
+    // quota is exhausted, answers 402 for every photo — which took the used
+    // listings offline. Serve images directly instead; local assets are
+    // pre-compressed and remote photos come from CDNs already.
+    unoptimized: true,
+
     // Single output format: WebP only. AVIF compresses ~20% smaller but takes
     // ~50% longer to encode, and Next caches one variant per format — so
     // dropping AVIF halves the stored/generated variants.

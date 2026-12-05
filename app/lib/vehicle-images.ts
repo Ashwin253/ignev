@@ -1,8 +1,8 @@
 /**
  * Vehicle image helper utilities.
  * Provides fallback images:
- * - /twowheelwrap.png for 2-wheelers (scooters, bikes, motorcycles)
- * - /fourwheelwrap.png for 4-wheelers (cars, SUVs, etc.) and default
+ * - /twowheelwrap.webp for 2-wheelers (scooters, bikes, motorcycles)
+ * - /fourwheelwrap.webp for 4-wheelers (cars, SUVs, etc.) and default
  */
 
 export function isTwoWheeler(item?: {
@@ -53,7 +53,7 @@ export function getVehicleFallbackImage(item?: {
   name?: string;
   title?: string;
 }): string {
-  return isTwoWheeler(item) ? "/twowheelwrap.png" : "/fourwheelwrap.png";
+  return isTwoWheeler(item) ? "/twowheelwrap.webp" : "/fourwheelwrap.webp";
 }
 
 export function getVehiclePhoto(

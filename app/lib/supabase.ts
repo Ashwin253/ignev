@@ -576,6 +576,8 @@ function mapToEvListing(row: EvListingRow, variants: EvVariantRow[], features?: 
       discontinued_date: v.discontinued_date,
       usage_type: v.usage_type,
       continuing_variant_id: v.continuing_variant_id,
+      has_baas: v.has_baas === true || (v.has_baas as any) === "true",
+      baas_model_name: v.baas_model_name || "",
       baas_monthly_rental: v.baas_monthly_rental ? String(v.baas_monthly_rental) : "",
       launch_date: v.launch_date || null,
     };
@@ -606,6 +608,8 @@ function mapToEvListing(row: EvListingRow, variants: EvVariantRow[], features?: 
         discontinued_date: v.discontinued_date,
         usage_type: v.usage_type,
         continuing_variant_id: v.continuing_variant_id,
+        has_baas: true,
+        baas_model_name: v.baas_model_name || "",
         baas_monthly_rental: v.baas_monthly_rental ? String(v.baas_monthly_rental) : "",
         launch_date: v.launch_date || null,
       };

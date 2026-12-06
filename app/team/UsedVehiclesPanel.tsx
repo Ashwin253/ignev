@@ -4,8 +4,8 @@ import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { Car, Plus, Search, Edit3, Trash2, Eye, ShieldCheck, X, RotateCw, RefreshCw, Loader2 } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { UsedVehicle, UsedVehicleSourceType, UsedVehicleStatus, UsedVehicleCtaAction, UsedVehicleListingType, UsedVehicleMediaImage, UsedVehicleInspectionItem, MediaImageCategory } from "../lib/used-vehicles";
-import { formatUsedVehiclePrice } from "../lib/used-vehicles";
+import type { UsedVehicle, UsedVehicleSourceType, UsedVehicleStatus, UsedVehicleCtaAction, UsedVehicleListingType, UsedVehicleMediaImage, UsedVehicleInspectionItem, UsedVehicleBatteryOption, MediaImageCategory } from "../lib/used-vehicles";
+import { formatUsedVehiclePrice, normalizeModelYears } from "../lib/used-vehicles";
 import { UPLOAD_CACHE_CONTROL } from "../lib/storage";
 import { authedFetch } from "../lib/authed-fetch";
 
@@ -53,12 +53,35 @@ const deriveMediaTitle = (name: string) =>
 const toErrorMessage = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback;
 
+const DEFAULT_BATTERY_OPTION: UsedVehicleBatteryOption = {
+  id: "opt-1",
+  label: "",
+  model_year: "",
+  stock_left: null,
+  price: 950000,
+  original_price: 1550000,
+  emi_starting: 18500,
+  battery_capacity_kwh: 30.2,
+  battery_health_percentage: 95,
+  real_range_km: 220,
+  fast_charging_minutes: 60,
+  motor_power_ps: 129,
+  motor_torque_nm: 245,
+  warranty_remaining: "Battery & Motor Warranty active",
+  has_baas: false,
+  baas_upfront_price: null,
+  baas_price_per_km: null,
+  baas_monthly_rental: null,
+  baas_model_name: "",
+};
+
 const EMPTY_FORM: Partial<UsedVehicle> = {
   title: "",
   brand: "TATA",
   model: "",
   variant: "",
   year: 2022,
+  model_years: [2022],
   reg_month_year: "July 2022",
   body_type: "SUV",
   odometer_km: 25000,
@@ -82,6 +105,7 @@ const EMPTY_FORM: Partial<UsedVehicle> = {
   motor_power_ps: 129,
   motor_torque_nm: 245,
   warranty_remaining: "Battery & Motor Warranty active",
+  battery_options: [DEFAULT_BATTERY_OPTION],
   insurance_type: "Comprehensive",
   insurance_valid_till: "",
   source_type: "direct",
@@ -130,6 +154,7 @@ export default function UsedVehiclesPanel({ supabase, userEmail }: UsedVehiclesP
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [uploadingGallery, setUploadingGallery] = useState(false);
   const [galleryUrlDraft, setGalleryUrlDraft] = useState("");
+  const [yearDraft, setYearDraft] = useState("");
 
   // Reset any pending step-5 uploads when opening the form
   const resetMediaComposer = () => {
@@ -345,11 +370,44 @@ export default function UsedVehiclesPanel({ supabase, userEmail }: UsedVehiclesP
     const raw360 = Array.isArray(v.images_360) ? [...v.images_360] : [];
     while (raw360.length < 8) raw360.push("");
 
+    const existingOptions: UsedVehicleBatteryOption[] =
+      Array.isArray(v.battery_options) && v.battery_options.length > 0
+        ? v.battery_options
+        : [
+            {
+              id: "opt-1",
+              label: v.variant || "",
+              model_year: v.year ? String(v.year) : "",
+              stock_left: v.listing_type === "inventory" ? (v.stock_left ?? 0) : null,
+              price: v.price || 0,
+              original_price: v.original_price ?? null,
+              emi_starting: v.emi_starting ?? null,
+              battery_capacity_kwh: v.battery_capacity_kwh ?? null,
+              battery_health_percentage: v.listing_type === "inventory" ? null : (v.battery_health_percentage ?? 95),
+              real_range_km: v.real_range_km ?? null,
+              fast_charging_minutes: v.fast_charging_minutes ?? null,
+              motor_power_ps: v.motor_power_ps ?? null,
+              motor_torque_nm: v.motor_torque_nm ?? null,
+              warranty_remaining: v.warranty_remaining || "",
+              has_baas: false,
+              baas_upfront_price: null,
+              baas_price_per_km: null,
+              baas_monthly_rental: null,
+              baas_model_name: "",
+            },
+          ];
+
     setForm({
       ...v,
       images_360: raw360.slice(0, 8),
       media_images: Array.isArray(v.media_images) ? v.media_images : [],
+      battery_options: existingOptions,
+      model_years:
+        v.listing_type === "inventory"
+          ? normalizeModelYears(v.model_years, v.year)
+          : [],
     });
+    setYearDraft("");
     setEditingId(v.id);
     resetMediaComposer();
     setSubTab("form");
@@ -360,7 +418,10 @@ export default function UsedVehiclesPanel({ supabase, userEmail }: UsedVehiclesP
       ...EMPTY_FORM,
       images_360: Array(8).fill(""),
       media_images: [],
+      battery_options: [{ ...DEFAULT_BATTERY_OPTION }],
+      model_years: [2022],
     });
+    setYearDraft("");
     setEditingId(null);
     resetMediaComposer();
     setSubTab("form");
@@ -409,12 +470,138 @@ export default function UsedVehiclesPanel({ supabase, userEmail }: UsedVehiclesP
     }));
   };
 
+  const updateBatteryOption = (index: number, patch: Partial<UsedVehicleBatteryOption>) => {
+    setForm((current) => {
+      const options = [...(current.battery_options?.length ? current.battery_options : [{ ...DEFAULT_BATTERY_OPTION }])];
+      options[index] = { ...options[index], ...patch };
+      const primary = options[0];
+      const hasPerOptionStock = options.some((opt) => opt.stock_left != null);
+      const totalOptionStock = options.reduce((sum, opt) => sum + (Number(opt.stock_left) || 0), 0);
+      return {
+        ...current,
+        battery_options: options,
+        ...(current.listing_type === "inventory" && hasPerOptionStock ? { stock_left: totalOptionStock } : {}),
+        ...(index === 0 && primary
+          ? {
+              price: primary.price,
+              original_price: primary.original_price ?? null,
+              emi_starting: primary.emi_starting ?? null,
+              battery_capacity_kwh: primary.battery_capacity_kwh ?? null,
+              battery_health_percentage: current.listing_type === "inventory" ? null : (primary.battery_health_percentage ?? null),
+              real_range_km: primary.real_range_km ?? null,
+              fast_charging_minutes: primary.fast_charging_minutes ?? null,
+              motor_power_ps: primary.motor_power_ps ?? null,
+              motor_torque_nm: primary.motor_torque_nm ?? null,
+              warranty_remaining: primary.warranty_remaining ?? "",
+            }
+          : {}),
+      };
+    });
+  };
+
+  const addBatteryOption = () => {
+    setForm((current) => {
+      const existing = current.battery_options?.length ? current.battery_options : [{ ...DEFAULT_BATTERY_OPTION }];
+      const last = existing[existing.length - 1];
+      return {
+        ...current,
+        battery_options: [
+          ...existing,
+          {
+            ...DEFAULT_BATTERY_OPTION,
+            id: `opt-${existing.length + 1}-${Date.now().toString().slice(-4)}`,
+            label: "",
+            model_year: last?.model_year || "",
+            stock_left: null,
+            price: last?.price || 950000,
+            original_price: last?.original_price ?? null,
+            emi_starting: last?.emi_starting ?? null,
+            battery_capacity_kwh: last?.battery_capacity_kwh ?? null,
+            battery_health_percentage: current.listing_type === "inventory" ? null : (last?.battery_health_percentage ?? 95),
+            real_range_km: last?.real_range_km ?? null,
+            fast_charging_minutes: last?.fast_charging_minutes ?? null,
+            motor_power_ps: last?.motor_power_ps ?? null,
+            motor_torque_nm: last?.motor_torque_nm ?? null,
+            warranty_remaining: last?.warranty_remaining || "",
+            has_baas: false,
+          },
+        ],
+      };
+    });
+  };
+
+  const removeBatteryOption = (index: number) => {
+    setForm((current) => {
+      const options = (current.battery_options || []).filter((_, i) => i !== index);
+      const nextOptions = options.length ? options : [{ ...DEFAULT_BATTERY_OPTION }];
+      const primary = nextOptions[0];
+      const hasPerOptionStock = nextOptions.some((opt) => opt.stock_left != null);
+      const totalOptionStock = nextOptions.reduce((sum, opt) => sum + (Number(opt.stock_left) || 0), 0);
+      return {
+        ...current,
+        battery_options: nextOptions,
+        ...(current.listing_type === "inventory" && hasPerOptionStock ? { stock_left: totalOptionStock } : {}),
+        price: primary.price,
+        original_price: primary.original_price ?? null,
+        emi_starting: primary.emi_starting ?? null,
+        battery_capacity_kwh: primary.battery_capacity_kwh ?? null,
+        battery_health_percentage: current.listing_type === "inventory" ? null : (primary.battery_health_percentage ?? null),
+        real_range_km: primary.real_range_km ?? null,
+        fast_charging_minutes: primary.fast_charging_minutes ?? null,
+        motor_power_ps: primary.motor_power_ps ?? null,
+        motor_torque_nm: primary.motor_torque_nm ?? null,
+        warranty_remaining: primary.warranty_remaining ?? "",
+      };
+    });
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.title || !form.brand || !form.price) {
-      alert("Please fill in Title, Brand, and Price.");
+    const options = form.battery_options?.length ? form.battery_options : [];
+    const primaryPrice = options[0]?.price || form.price;
+    if (!form.title || !form.brand || !primaryPrice) {
+      alert("Please fill in Title, Brand, and Selling Price.");
       return;
     }
+
+    const isInventory = form.listing_type === "inventory";
+    const normalizedYears = isInventory
+      ? normalizeModelYears(form.model_years, form.year || 2022)
+      : [];
+    const normalizedOptions = options.map((opt) => ({
+      ...opt,
+      battery_health_percentage: isInventory ? null : (opt.battery_health_percentage ?? null),
+    }));
+    const hasPerOptionStock = normalizedOptions.some((opt) => opt.stock_left != null);
+    const totalOptionStock = normalizedOptions.reduce((sum, opt) => sum + (Number(opt.stock_left) || 0), 0);
+    const primary = normalizedOptions[0];
+    const payload: Partial<UsedVehicle> = {
+      ...form,
+      ...(isInventory && hasPerOptionStock ? { stock_left: totalOptionStock } : {}),
+      ...(isInventory && normalizedYears.length > 0
+        ? {
+            model_years: normalizedYears,
+            year: Math.max(...normalizedYears),
+            reg_month_year: normalizedYears.join(", "),
+          }
+        : {}),
+      battery_options: normalizedOptions,
+      ...(primary
+        ? {
+            price: primary.price,
+            original_price: primary.original_price ?? null,
+            emi_starting: primary.emi_starting ?? null,
+            battery_capacity_kwh: primary.battery_capacity_kwh ?? null,
+            battery_health_percentage: isInventory ? null : (primary.battery_health_percentage ?? null),
+            real_range_km: primary.real_range_km ?? null,
+            fast_charging_minutes: primary.fast_charging_minutes ?? null,
+            motor_power_ps: primary.motor_power_ps ?? null,
+            motor_torque_nm: primary.motor_torque_nm ?? null,
+            warranty_remaining: primary.warranty_remaining ?? "",
+          }
+        : {}),
+      ...(isInventory ? { battery_health_percentage: null } : {}),
+    };
 
     setSaving(true);
     try {
@@ -423,7 +610,7 @@ export default function UsedVehiclesPanel({ supabase, userEmail }: UsedVehiclesP
         const res = await authedFetch(supabase, `/api/used/${editingId}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(form),
+          body: JSON.stringify(payload),
         });
         const json = await res.json();
         if (json.ok) {
@@ -439,7 +626,7 @@ export default function UsedVehiclesPanel({ supabase, userEmail }: UsedVehiclesP
         const res = await authedFetch(supabase, "/api/used", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(form),
+          body: JSON.stringify(payload),
         });
         const json = await res.json();
         if (json.ok) {
@@ -674,7 +861,12 @@ export default function UsedVehiclesPanel({ supabase, userEmail }: UsedVehiclesP
                             />
                             <div>
                               <p className="font-extrabold text-slate-900">{v.title}</p>
-                              <p className="text-[11px] text-slate-400">{v.year} • {v.brand}</p>
+                              <p className="text-[11px] text-slate-400">
+                                {v.listing_type === "inventory" && v.model_years && v.model_years.length > 1
+                                  ? v.model_years.join(", ")
+                                  : v.year}{" "}
+                                • {v.brand}
+                              </p>
                             </div>
                           </div>
                         </td>
@@ -707,9 +899,18 @@ export default function UsedVehiclesPanel({ supabase, userEmail }: UsedVehiclesP
                         </td>
 
                         <td className="p-3">
-                          <span className="font-bold text-emerald-700">
-                            {v.battery_health_percentage || 94}% SoH
-                          </span>
+                          {v.listing_type === "inventory" ? (
+                            <span className="text-slate-400 font-semibold">N/A (Inventory)</span>
+                          ) : (
+                            <span className="font-bold text-emerald-700">
+                              {v.battery_health_percentage || 94}% SoH
+                            </span>
+                          )}
+                          {Array.isArray(v.battery_options) && v.battery_options.length > 1 && (
+                            <p className="mt-0.5 text-[10px] font-semibold text-slate-500">
+                              {v.battery_options.length} battery options
+                            </p>
+                          )}
                         </td>
 
                         <td className="p-3">
@@ -885,15 +1086,40 @@ export default function UsedVehiclesPanel({ supabase, userEmail }: UsedVehiclesP
                 <span className="mt-1 block text-[11px] text-slate-600">One listing for matching units of the same model; per-vehicle registration is not collected.</span>
               </label>
             </div>
-            {form.listing_type === "inventory" && (
-              <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                <div>
-                  <label className="text-[11px] font-bold text-slate-700">Stock left</label>
-                  <input type="number" min="0" value={form.stock_left ?? 0} onChange={(e) => setForm({ ...form, stock_left: Math.max(0, Number(e.target.value)) })} className="mt-1 w-full rounded-xl border border-violet-200 bg-white p-2 text-xs font-bold" />
+            {form.listing_type === "inventory" && (() => {
+              const opts = form.battery_options || [];
+              const hasPerOptionStock = opts.some((opt) => opt.stock_left != null);
+              const totalOptionStock = opts.reduce((sum, opt) => sum + (Number(opt.stock_left) || 0), 0);
+              const displayStock = hasPerOptionStock ? totalOptionStock : (form.stock_left ?? 0);
+              return (
+                <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-700">
+                      Stock left {hasPerOptionStock && <span className="text-[10px] font-semibold text-violet-700">(Total from section 3)</span>}
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      readOnly={hasPerOptionStock}
+                      value={displayStock}
+                      onChange={(e) => {
+                        if (!hasPerOptionStock) {
+                          setForm({ ...form, stock_left: Math.max(0, Number(e.target.value)) });
+                        }
+                      }}
+                      className={`mt-1 w-full rounded-xl border border-violet-200 p-2 text-xs font-bold ${
+                        hasPerOptionStock ? "bg-violet-100/70 text-violet-950 cursor-default" : "bg-white"
+                      }`}
+                    />
+                  </div>
+                  <div className="sm:col-span-2 rounded-xl bg-white/70 p-3 text-[11px] text-slate-600">
+                    {hasPerOptionStock
+                      ? "Auto-totaled from Stock Left across all options in 3. Pricing & EV Battery & Motor Health Report."
+                      : "The public listing will show the remaining stock instead of unique odometer and ownership information."}
+                  </div>
                 </div>
-                <div className="sm:col-span-2 rounded-xl bg-white/70 p-3 text-[11px] text-slate-600">The public listing will show the remaining stock instead of unique odometer and ownership information.</div>
-              </div>
-            )}
+              );
+            })()}
           </div>
 
           {form.listing_type === "inventory" && (
@@ -904,7 +1130,80 @@ export default function UsedVehiclesPanel({ supabase, userEmail }: UsedVehiclesP
                 <div><label className="text-[11px] font-bold text-slate-600">Brand</label><input type="text" required value={form.brand || ""} onChange={(e) => setForm({ ...form, brand: e.target.value.toUpperCase() })} className="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs font-bold uppercase" /></div>
                 <div><label className="text-[11px] font-bold text-slate-600">Model</label><input type="text" value={form.model || ""} onChange={(e) => setForm({ ...form, model: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs" /></div>
                 <div><label className="text-[11px] font-bold text-slate-600">Variant</label><input type="text" value={form.variant || ""} onChange={(e) => setForm({ ...form, variant: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs" /></div>
-                <div><label className="text-[11px] font-bold text-slate-600">Model Year</label><input type="number" value={form.year || 2022} onChange={(e) => setForm({ ...form, year: Number(e.target.value) })} className="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs" /></div>
+                <div className="sm:col-span-2">
+                  <label className="text-[11px] font-bold text-slate-600">Model Years (select one or multiple for same battery)</label>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    {[2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026].map((yr) => {
+                      const currentYears = normalizeModelYears(form.model_years, form.year || 2022);
+                      const active = currentYears.includes(yr);
+                      return (
+                        <button
+                          key={yr}
+                          type="button"
+                          onClick={() => {
+                            const next = active
+                              ? currentYears.filter((y) => y !== yr)
+                              : [...currentYears, yr].sort((a, b) => a - b);
+                            if (next.length === 0) return;
+                            setForm({
+                              ...form,
+                              model_years: next,
+                              year: Math.max(...next),
+                            });
+                          }}
+                          className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
+                            active
+                              ? "border-violet-500 bg-violet-100 text-violet-900"
+                              : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                          }`}
+                        >
+                          {yr}
+                        </button>
+                      );
+                    })}
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="number"
+                        min="1990"
+                        max="2100"
+                        value={yearDraft}
+                        onChange={(e) => setYearDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            const yr = Number(yearDraft);
+                            if (Number.isInteger(yr) && yr >= 1990 && yr <= 2100) {
+                              const currentYears = normalizeModelYears(form.model_years, form.year || 2022);
+                              const next = Array.from(new Set([...currentYears, yr])).sort((a, b) => a - b);
+                              setForm({ ...form, model_years: next, year: Math.max(...next) });
+                              setYearDraft("");
+                            }
+                          }
+                        }}
+                        placeholder="Other year"
+                        className="w-24 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const yr = Number(yearDraft);
+                          if (Number.isInteger(yr) && yr >= 1990 && yr <= 2100) {
+                            const currentYears = normalizeModelYears(form.model_years, form.year || 2022);
+                            const next = Array.from(new Set([...currentYears, yr])).sort((a, b) => a - b);
+                            setForm({ ...form, model_years: next, year: Math.max(...next) });
+                            setYearDraft("");
+                          }
+                        }}
+                        className="rounded-lg bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-slate-900"
+                      >
+                        Add
+                      </button>
+                    </div>
+                  </div>
+                  <p className="mt-1 text-[10px] font-medium text-slate-500">
+                    Selected: {normalizeModelYears(form.model_years, form.year || 2022).join(", ")}
+                  </p>
+                </div>
                 <div><label className="text-[11px] font-bold text-slate-600">City</label><input type="text" value={form.city || ""} onChange={(e) => setForm({ ...form, city: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs" /></div>
               </div>
             </div>
@@ -1068,111 +1367,290 @@ export default function UsedVehiclesPanel({ supabase, userEmail }: UsedVehiclesP
 
           {/* Pricing & EV Battery & Motor Health Report */}
           <div className="rounded-2xl border border-slate-200 bg-white p-4">
-            <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 mb-3">
-              3. Pricing &amp; EV Battery &amp; Motor Health Report
-            </h4>
-            <p className="mb-3 text-xs text-slate-500">Enter the battery condition, driving range, charging and motor details shown in the vehicle&apos;s public health report.</p>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <label className="text-[11px] font-bold text-slate-600">Selling Price (₹)</label>
-                <input
-                  type="number"
-                  required
-                  value={form.price || ""}
-                  onChange={(e) => setForm({ ...form, price: Number(e.target.value) })}
-                  placeholder="e.g. 945000"
-                  className="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs font-bold text-emerald-700"
-                />
+                <h4 className="text-xs font-black uppercase tracking-wider text-slate-700">
+                  3. Pricing &amp; EV Battery &amp; Motor Health Report
+                </h4>
+                <p className="mt-1 text-xs text-slate-500">
+                  Add one or more battery/pricing options (with optional BaaS) shown in the vehicle&apos;s public health report.
+                </p>
               </div>
+              <button
+                type="button"
+                onClick={addBatteryOption}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-[11px] font-bold text-white hover:bg-emerald-700 transition"
+              >
+                <Plus size={14} /> Add Battery Option
+              </button>
+            </div>
 
-              <div>
-                <label className="text-[11px] font-bold text-slate-600">Original Ex-Showroom (₹)</label>
-                <input
-                  type="number"
-                  value={form.original_price || ""}
-                  onChange={(e) => setForm({ ...form, original_price: Number(e.target.value) })}
-                  placeholder="e.g. 1599000"
-                  className="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs"
-                />
+            {form.listing_type === "inventory" && (
+              <div className="mb-3 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-[11px] font-semibold text-violet-800">
+                Battery Health (% SoH) is disabled for Model inventory listings because units vary across stock.
               </div>
+            )}
 
-              <div>
-                <label className="text-[11px] font-bold text-slate-600">Starting EMI (₹/mo)</label>
-                <input
-                  type="number"
-                  value={form.emi_starting || ""}
-                  onChange={(e) => setForm({ ...form, emi_starting: Number(e.target.value) })}
-                  placeholder="e.g. 18450"
-                  className="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs"
-                />
-              </div>
+            <div className="space-y-4">
+              {(form.battery_options?.length ? form.battery_options : [{ ...DEFAULT_BATTERY_OPTION }]).map((opt, idx, arr) => {
+                const isInventory = form.listing_type === "inventory";
+                return (
+                  <div key={opt.id || idx} className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+                      <span className="text-xs font-black text-slate-800">
+                        Option {idx + 1}{idx === 0 ? " (Primary)" : ""}
+                        {opt.label ? ` — ${opt.label}` : opt.battery_capacity_kwh ? ` — ${opt.battery_capacity_kwh} kWh` : ""}
+                        {opt.model_year ? ` (${opt.model_year})` : ""}
+                        {opt.stock_left != null ? ` • ${opt.stock_left} left` : ""}
+                      </span>
+                      {arr.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeBatteryOption(idx)}
+                          className="rounded-lg px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
 
-              <div>
-                <label className="text-[11px] font-bold text-slate-600">Battery Capacity (kWh)</label>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={form.battery_capacity_kwh || ""}
-                  onChange={(e) => setForm({ ...form, battery_capacity_kwh: Number(e.target.value) })}
-                  placeholder="e.g. 30.2"
-                  className="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs font-bold"
-                />
-              </div>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <div>
+                        <label className="text-[11px] font-bold text-slate-600">Option / Battery Label</label>
+                        <input
+                          type="text"
+                          value={opt.label || ""}
+                          onChange={(e) => updateBatteryOption(idx, { label: e.target.value })}
+                          placeholder="e.g. 30.2 kWh Medium Range"
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2 text-xs font-semibold"
+                        />
+                      </div>
 
-              <div>
-                <label className="text-[11px] font-bold text-slate-600">Battery Health (% SoH)</label>
-                <input
-                  type="number"
-                  value={form.battery_health_percentage || 94}
-                  onChange={(e) => setForm({ ...form, battery_health_percentage: Number(e.target.value) })}
-                  placeholder="e.g. 94"
-                  className="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs font-bold text-emerald-700"
-                />
-              </div>
+                      <div>
+                        <label className="text-[11px] font-bold text-slate-600">Model Year(s)</label>
+                        <input
+                          type="text"
+                          value={opt.model_year || ""}
+                          onChange={(e) => updateBatteryOption(idx, { model_year: e.target.value })}
+                          placeholder="e.g. 2022 or 2021, 2022"
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2 text-xs font-semibold"
+                        />
+                      </div>
 
-              <div>
-                <label className="text-[11px] font-bold text-slate-600">Real Driving Range (km)</label>
-                <input
-                  type="number"
-                  value={form.real_range_km || ""}
-                  onChange={(e) => setForm({ ...form, real_range_km: Number(e.target.value) })}
-                  placeholder="e.g. 220"
-                  className="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs"
-                />
-              </div>
+                      <div>
+                        <label className="text-[11px] font-bold text-slate-600">Stock Left</label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={opt.stock_left ?? ""}
+                          onChange={(e) =>
+                            updateBatteryOption(idx, {
+                              stock_left: e.target.value === "" ? null : Math.max(0, Number(e.target.value)),
+                            })
+                          }
+                          placeholder="e.g. 3"
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2 text-xs font-bold text-violet-800"
+                        />
+                      </div>
 
-              <div>
-                <label className="text-[11px] font-bold text-slate-600">Fast Charging (minutes)</label>
-                <input
-                  type="number"
-                  value={form.fast_charging_minutes || ""}
-                  onChange={(e) => setForm({ ...form, fast_charging_minutes: Number(e.target.value) })}
-                  placeholder="e.g. 60"
-                  className="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs"
-                />
-              </div>
+                      <div>
+                        <label className="text-[11px] font-bold text-slate-600">Selling Price (₹)</label>
+                        <input
+                          type="number"
+                          required={idx === 0}
+                          value={opt.price || ""}
+                          onChange={(e) => updateBatteryOption(idx, { price: Number(e.target.value) })}
+                          placeholder="e.g. 945000"
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2 text-xs font-bold text-emerald-700"
+                        />
+                      </div>
 
-              <div>
-                <label className="text-[11px] font-bold text-slate-600">Motor Power (PS)</label>
-                <input
-                  type="number"
-                  value={form.motor_power_ps || ""}
-                  onChange={(e) => setForm({ ...form, motor_power_ps: Number(e.target.value) })}
-                  placeholder="e.g. 129"
-                  className="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs"
-                />
-              </div>
+                      <div>
+                        <label className="text-[11px] font-bold text-slate-600">Original Ex-Showroom (₹)</label>
+                        <input
+                          type="number"
+                          value={opt.original_price || ""}
+                          onChange={(e) => updateBatteryOption(idx, { original_price: e.target.value ? Number(e.target.value) : null })}
+                          placeholder="e.g. 1599000"
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2 text-xs"
+                        />
+                      </div>
 
-              <div>
-                <label className="text-[11px] font-bold text-slate-600">Warranty Remaining Notes</label>
-                <input
-                  type="text"
-                  value={form.warranty_remaining || ""}
-                  onChange={(e) => setForm({ ...form, warranty_remaining: e.target.value })}
-                  placeholder="e.g. Battery & Motor till Jul 2029"
-                  className="mt-1 w-full rounded-xl border border-slate-300 p-2 text-xs"
-                />
-              </div>
+                      <div>
+                        <label className="text-[11px] font-bold text-slate-600">Starting EMI (₹/mo)</label>
+                        <input
+                          type="number"
+                          value={opt.emi_starting || ""}
+                          onChange={(e) => updateBatteryOption(idx, { emi_starting: e.target.value ? Number(e.target.value) : null })}
+                          placeholder="e.g. 18450"
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2 text-xs"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] font-bold text-slate-600">Battery Capacity (kWh)</label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={opt.battery_capacity_kwh || ""}
+                          onChange={(e) => updateBatteryOption(idx, { battery_capacity_kwh: e.target.value ? Number(e.target.value) : null })}
+                          placeholder="e.g. 30.2"
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2 text-xs font-bold"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] font-bold text-slate-600">
+                          Battery Health (% SoH)
+                          {isInventory && <span className="ml-1 text-[10px] font-semibold text-violet-600">(Disabled for inventory)</span>}
+                        </label>
+                        <input
+                          type="number"
+                          disabled={isInventory}
+                          value={isInventory ? "" : (opt.battery_health_percentage ?? "")}
+                          onChange={(e) => updateBatteryOption(idx, { battery_health_percentage: e.target.value ? Number(e.target.value) : null })}
+                          placeholder={isInventory ? "Disabled for Model inventory" : "e.g. 94"}
+                          className={`mt-1 w-full rounded-xl border p-2 text-xs font-bold ${
+                            isInventory
+                              ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400"
+                              : "border-slate-300 bg-white text-emerald-700"
+                          }`}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] font-bold text-slate-600">Real Driving Range (km)</label>
+                        <input
+                          type="number"
+                          value={opt.real_range_km || ""}
+                          onChange={(e) => updateBatteryOption(idx, { real_range_km: e.target.value ? Number(e.target.value) : null })}
+                          placeholder="e.g. 220"
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2 text-xs"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] font-bold text-slate-600">Fast Charging (minutes)</label>
+                        <input
+                          type="number"
+                          value={opt.fast_charging_minutes || ""}
+                          onChange={(e) => updateBatteryOption(idx, { fast_charging_minutes: e.target.value ? Number(e.target.value) : null })}
+                          placeholder="e.g. 60"
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2 text-xs"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] font-bold text-slate-600">Motor Power (PS)</label>
+                        <input
+                          type="number"
+                          value={opt.motor_power_ps || ""}
+                          onChange={(e) => updateBatteryOption(idx, { motor_power_ps: e.target.value ? Number(e.target.value) : null })}
+                          placeholder="e.g. 129"
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2 text-xs"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-3">
+                        <label className="text-[11px] font-bold text-slate-600">Warranty Remaining Notes</label>
+                        <input
+                          type="text"
+                          value={opt.warranty_remaining || ""}
+                          onChange={(e) => updateBatteryOption(idx, { warranty_remaining: e.target.value })}
+                          placeholder="e.g. Battery & Motor till Jul 2029"
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2 text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Optional BaaS for this option */}
+                    <div className="border-t border-slate-200 pt-3">
+                      <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={!!opt.has_baas}
+                          onChange={(e) => updateBatteryOption(idx, { has_baas: e.target.checked })}
+                          className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                        />
+                        Enable Battery-as-a-Service (BaaS) for this option (optional)
+                      </label>
+
+                      {opt.has_baas && (
+                        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                          <div>
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Upfront Price (₹)</label>
+                            <input
+                              type="number"
+                              value={opt.baas_upfront_price ?? ""}
+                              onChange={(e) => updateBatteryOption(idx, { baas_upfront_price: e.target.value ? Number(e.target.value) : null })}
+                              placeholder="e.g. 699000"
+                              className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2 text-xs font-bold"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Rental Rate (₹/km)</label>
+                            <input
+                              type="number"
+                              step="0.1"
+                              value={opt.baas_price_per_km ?? ""}
+                              onChange={(e) => updateBatteryOption(idx, { baas_price_per_km: e.target.value ? Number(e.target.value) : null })}
+                              placeholder="e.g. 2.5"
+                              className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2 text-xs font-bold"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Min. Commitment (km/mo)</label>
+                            <input
+                              type="number"
+                              value={(() => {
+                                const rental = Number(opt.baas_monthly_rental || 0);
+                                const rate = Number(opt.baas_price_per_km || 0);
+                                if (rental > 0 && rate > 0) return Math.round(rental / rate);
+                                return "";
+                              })()}
+                              onChange={(e) => {
+                                const km = Number(e.target.value);
+                                const rate = Number(opt.baas_price_per_km || 0);
+                                if (km > 0 && rate > 0) {
+                                  updateBatteryOption(idx, { baas_monthly_rental: Math.round(km * rate) });
+                                } else {
+                                  updateBatteryOption(idx, { baas_monthly_rental: null });
+                                }
+                              }}
+                              placeholder="e.g. 1500"
+                              className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2 text-xs font-bold"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Min. Monthly Bill (₹)</label>
+                            <input
+                              type="number"
+                              value={opt.baas_monthly_rental ?? ""}
+                              onChange={(e) => updateBatteryOption(idx, { baas_monthly_rental: e.target.value ? Number(e.target.value) : null })}
+                              placeholder="e.g. 3750"
+                              className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2 text-xs font-bold"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Leasing Partner</label>
+                            <input
+                              type="text"
+                              value={opt.baas_model_name || ""}
+                              onChange={(e) => updateBatteryOption(idx, { baas_model_name: e.target.value })}
+                              placeholder="e.g. OEM / Vidyut"
+                              className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2 text-xs"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 

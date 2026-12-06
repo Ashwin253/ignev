@@ -15,6 +15,8 @@ interface BatteryVariant {
   battery_subs?: string; // Battery subscription price fallback
   usage_type?: string | null;
   continuing_variant_id?: string | null;
+  has_baas?: boolean;
+  baas_model_name?: string;
   baas_monthly_rental?: string;
   launch_date?: string | null;
 }
@@ -102,11 +104,28 @@ export default function BatterySelector({
   cityPricing = [],
 }: BatterySelectorProps) {
   const [showHelp, setShowHelp] = useState(false);
-  const activeVariants = showBaas ? baasVariants : standardVariants;
+  const activeVariants = standardVariants?.length ? standardVariants : baasVariants;
   if (!activeVariants || activeVariants.length === 0) return null;
 
-  const active = activeVariants[selectedIndex];
-  const canToggle = hasBaas && baasVariants.length > 0 && standardVariants.length > 0;
+  const active = activeVariants[selectedIndex] || activeVariants[0];
+  const baasMatch = baasVariants.find(
+    (bv) =>
+      (active.id && bv.id && String(bv.id) === String(active.id)) ||
+      (active.modelName && bv.modelName && bv.modelName.trim().toLowerCase() === active.modelName.trim().toLowerCase())
+  );
+  const supportsBaas = Boolean(
+    active.has_baas ||
+    active.price_baas ||
+    active.baseprice ||
+    active.baas_monthly_rental ||
+    baasMatch
+  );
+  const isBaasActive = showBaas && supportsBaas;
+  const canToggle = hasBaas && supportsBaas;
+  const baasRate = active.price_baas || baasMatch?.price_baas;
+  const baasUpfront = active.baseprice || baasMatch?.baseprice;
+  const baasMonthlyRental = active.baas_monthly_rental || baasMatch?.baas_monthly_rental;
+  const baasPartnerName = active.baas_model_name || baasMatch?.baas_model_name;
   const chargeTime = formatChargeTime(active.charge);
   const priceDisplay = formatPrice(active.price);
   const isFuture = isFutureVariant(active);
@@ -144,12 +163,9 @@ export default function BatterySelector({
         <div className="grid grid-cols-2 gap-2 bg-slate-200 p-1 rounded-xl">
           <button
             type="button"
-            onClick={() => {
-              onToggleBaas(false);
-              onSelect(0);
-            }}
+            onClick={() => onToggleBaas(false)}
             className={`py-3 text-xs font-bold rounded-lg transition-all ${
-              !showBaas 
+              !isBaasActive 
                 ? "bg-white text-slate-900 shadow-sm" 
                 : "text-slate-500 hover:text-slate-700"
             }`}
@@ -158,12 +174,9 @@ export default function BatterySelector({
           </button>
           <button
             type="button"
-            onClick={() => {
-              onToggleBaas(true);
-              onSelect(0);
-            }}
+            onClick={() => onToggleBaas(true)}
             className={`py-3 text-xs font-bold rounded-lg transition-all ${
-              showBaas 
+              isBaasActive 
                 ? "bg-[#a5e6d1] text-slate-955 font-extrabold shadow-sm" 
                 : "text-slate-500 hover:text-slate-700"
             }`}
@@ -236,7 +249,7 @@ export default function BatterySelector({
             {/* First Row */}
             <div className={`grid gap-2 ${gridColsRow1}`}>
               {/* Pricing (First card) */}
-              {!showBaas ? (
+              {!isBaasActive ? (
                 <div className="rounded-xl bg-[#a5e6d1] border border-[#a5e6d1] p-3 shadow-xs">
                   <div className="flex items-center gap-1 text-slate-850 mb-0.5">
                     <IndianRupee size={11} />
@@ -260,10 +273,10 @@ export default function BatterySelector({
                     <IndianRupee size={11} />
                     <span className="text-[9px] font-bold uppercase tracking-wider">Upfront</span>
                   </div>
-                  <p className={`font-black text-slate-955 leading-tight tabular-nums ${active.baseprice ? "text-lg" : "text-xs"}`}>
-                    {active.baseprice ? (
+                  <p className={`font-black text-slate-955 leading-tight tabular-nums ${baasUpfront ? "text-lg" : "text-xs"}`}>
+                    {baasUpfront ? (
                       <>
-                        {formatPrice(active.baseprice)?.value}<span className="text-[10px] font-bold text-slate-850 ml-0.5">{formatPrice(active.baseprice)?.unit || "L"}</span>
+                        {formatPrice(baasUpfront)?.value}<span className="text-[10px] font-bold text-slate-850 ml-0.5">{formatPrice(baasUpfront)?.unit || "L"}</span>
                       </>
                     ) : isFuture ? (
                       "Coming Soon"
@@ -346,7 +359,7 @@ export default function BatterySelector({
             </div>
 
             {/* Second Row (BaaS Billing: 3 cards) */}
-            {showBaas && (
+            {isBaasActive && (
               <div className="grid gap-2 grid-cols-1 sm:grid-cols-3 mt-2">
                 {/* Rental Rate */}
                 <div className="rounded-xl bg-[#a5e6d1]/15 border border-[#a5e6d1]/30 p-3 shadow-xs">
@@ -355,7 +368,7 @@ export default function BatterySelector({
                     <span className="text-[9px] font-bold uppercase tracking-wider">Rental Rate</span>
                   </div>
                   <p className="text-lg font-black text-slate-900 leading-tight tabular-nums">
-                    ₹{active.price_baas || "—"}<span className="text-[10px] font-bold text-slate-505 ml-0.5">/km</span>
+                    ₹{baasRate || "—"}<span className="text-[10px] font-bold text-slate-505 ml-0.5">/km</span>
                   </p>
                 </div>
 
@@ -367,8 +380,8 @@ export default function BatterySelector({
                   </div>
                   <p className="text-lg font-black text-slate-900 leading-tight tabular-nums">
                     {(() => {
-                      const monthlyRental = parseFloat(active.baas_monthly_rental || "0");
-                      const rate = parseFloat(active.price_baas || "0");
+                      const monthlyRental = parseFloat(baasMonthlyRental || "0");
+                      const rate = parseFloat(baasRate || "0");
                       if (monthlyRental > 0 && rate > 0) {
                         const km = Math.round(monthlyRental / rate);
                         return new Intl.NumberFormat("en-IN").format(km);
@@ -386,11 +399,11 @@ export default function BatterySelector({
                   </div>
                   <p className="text-lg font-black text-slate-900 leading-tight tabular-nums">
                     ₹{(() => {
-                      if (active.baas_monthly_rental) {
-                        const val = parseFloat(active.baas_monthly_rental);
+                      if (baasMonthlyRental) {
+                        const val = parseFloat(baasMonthlyRental);
                         if (val > 0) return rupees(val);
                       }
-                      const rate = parseFloat(active.price_baas || "0");
+                      const rate = parseFloat(baasRate || "0");
                       return rate > 0 ? rupees(rate * 1500) : "—";
                     })()}<span className="text-[10px] font-bold text-slate-505 ml-0.5">/mo</span>
                   </p>
@@ -399,7 +412,7 @@ export default function BatterySelector({
             )}
 
             {/* Third Row (BaaS Terms: 2 cards) */}
-            {showBaas && (
+            {isBaasActive && (
               <div className="grid gap-2 grid-cols-1 sm:grid-cols-2 mt-2">
                 {/* Battery Ownership */}
                 <div className="rounded-xl bg-white border border-slate-200 p-3 shadow-xs">
@@ -408,7 +421,7 @@ export default function BatterySelector({
                     <span className="text-[9px] font-bold uppercase tracking-wider">Battery Ownership</span>
                   </div>
                   <p className="text-sm font-black text-slate-900 leading-tight">
-                    Leased <span className="text-[9px] font-bold text-slate-500 block mt-0.5">({active.modelName ? active.modelName.split(" ")[0] : "OEM"} Leasing Partner)</span>
+                    Leased <span className="text-[9px] font-bold text-slate-500 block mt-0.5">({baasPartnerName || (active.modelName ? active.modelName.split(" ")[0] : "OEM")} Leasing Partner)</span>
                   </p>
                 </div>
 
@@ -428,7 +441,7 @@ export default function BatterySelector({
         );
       })()}
 
-      {showBaas && (
+      {isBaasActive && (
         <div className="mt-2 rounded-xl bg-slate-200/60 p-3 text-[10px] text-slate-650 leading-relaxed font-medium">
           *Minimum distance commitments (e.g., 1,500 km/month) and billing loops depend on your chosen financing vendor.
         </div>

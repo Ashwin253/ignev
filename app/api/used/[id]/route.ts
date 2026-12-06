@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getUsedVehicleBySlug, mapRowToUsedVehicle } from "../../../lib/used-vehicles";
+import { getUsedVehicleBySlug, mapRowToUsedVehicle, normalizeBatteryOptions, normalizeModelYears } from "../../../lib/used-vehicles";
 import { supabaseEnabled, supabaseAsUser, bearerToken } from "../../../lib/supabase";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -25,13 +25,13 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
     const updates: Record<string, unknown> = {};
     const allowed = [
-      "title", "brand", "model", "variant", "year", "reg_month_year", "body_type",
+      "title", "brand", "model", "variant", "year", "model_years", "reg_month_year", "body_type",
       "odometer_km", "ownership", "price", "original_price", "emi_starting",
       "listing_type", "stock_left",
       "city", "state", "rto", "registration_number", "color",
       "battery_capacity_kwh", "battery_health_percentage", "real_range_km", "certified_range_km",
       "charging_time_hours", "fast_charging_minutes", "motor_power_ps", "motor_torque_nm",
-      "warranty_remaining", "insurance_type", "insurance_valid_till",
+      "warranty_remaining", "battery_options", "insurance_type", "insurance_valid_till",
       "source_type", "seller_name", "seller_phone", "seller_location",
       "photo", "gallery_images", "images_360", "media_images", "inspection_rating",
       "inspection_summary", "features", "pros", "imperfections",
@@ -45,6 +45,36 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         else if (key === "stock_left") updates[key] = Math.max(0, Number(body[key]) || 0);
         else updates[key] = body[key];
       }
+    }
+
+    const isInventory = (updates.listing_type ?? body.listing_type) === "inventory";
+    if (isInventory && "model_years" in updates) {
+      const years = normalizeModelYears(updates.model_years, Number(updates.year ?? body.year) || new Date().getFullYear());
+      updates.model_years = years;
+      if (years.length > 0) {
+        updates.year = Math.max(...years);
+        updates.reg_month_year = years.join(", ");
+      }
+    }
+    if ("battery_options" in updates) {
+      const normalized = normalizeBatteryOptions(updates.battery_options, isInventory);
+      updates.battery_options = normalized;
+      const primary = normalized[0];
+      if (primary) {
+        updates.price = primary.price || updates.price;
+        updates.original_price = primary.original_price ?? null;
+        updates.emi_starting = primary.emi_starting ?? null;
+        updates.battery_capacity_kwh = primary.battery_capacity_kwh ?? null;
+        updates.battery_health_percentage = isInventory ? null : primary.battery_health_percentage ?? null;
+        updates.real_range_km = primary.real_range_km ?? null;
+        updates.fast_charging_minutes = primary.fast_charging_minutes ?? null;
+        updates.motor_power_ps = primary.motor_power_ps ?? null;
+        updates.motor_torque_nm = primary.motor_torque_nm ?? null;
+        updates.warranty_remaining = primary.warranty_remaining ?? "";
+      }
+    }
+    if (isInventory) {
+      updates.battery_health_percentage = null;
     }
 
     if (!supabaseEnabled()) {

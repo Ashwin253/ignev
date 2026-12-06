@@ -21,6 +21,28 @@ export interface UsedVehicleInspectionItem {
   notes: string;
 }
 
+export interface UsedVehicleBatteryOption {
+  id?: string;
+  label?: string;
+  model_year?: string;
+  stock_left?: number | null;
+  price: number;
+  original_price?: number | null;
+  emi_starting?: number | null;
+  battery_capacity_kwh?: number | null;
+  battery_health_percentage?: number | null;
+  real_range_km?: number | null;
+  fast_charging_minutes?: number | null;
+  motor_power_ps?: number | null;
+  motor_torque_nm?: number | null;
+  warranty_remaining?: string;
+  has_baas?: boolean;
+  baas_upfront_price?: number | null;
+  baas_price_per_km?: number | null;
+  baas_monthly_rental?: number | null;
+  baas_model_name?: string;
+}
+
 export interface UsedVehicleImperfection {
   id?: string;
   part: string; // e.g. "Rear Left Door", "Front Bumper"
@@ -37,6 +59,7 @@ export interface UsedVehicle {
   model: string; // e.g. "Nexon EV"
   variant: string; // e.g. "XZ Plus"
   year: number; // e.g. 2021
+  model_years?: number[]; // e.g. [2021, 2022, 2023] for inventory listings
   reg_month_year?: string; // e.g. "July 2021"
   body_type: string; // e.g. "SUV", "Sedan", "Hatchback", "Scooter", "Bike"
   odometer_km: number; // e.g. 32450
@@ -64,6 +87,7 @@ export interface UsedVehicle {
   motor_power_ps?: number | null; // e.g. 129
   motor_torque_nm?: number | null; // e.g. 245
   warranty_remaining?: string; // e.g. "Battery & Motor valid till Jul 2029 / 1,60,000 km"
+  battery_options?: UsedVehicleBatteryOption[];
   insurance_type?: string; // e.g. "Comprehensive (Zero Dep)"
   insurance_valid_till?: string; // e.g. "November 2026"
 
@@ -121,8 +145,74 @@ function safeJson(val: any, fallback: any) {
   }
 }
 
+export function normalizeBatteryOptions(
+  raw: unknown,
+  isInventory: boolean
+): UsedVehicleBatteryOption[] {
+  const arr = safeJson(raw, []);
+  if (!Array.isArray(arr)) return [];
+  return arr.map((opt: any, idx: number) => ({
+    id: opt?.id ? String(opt.id) : `opt-${idx + 1}`,
+    label: opt?.label ? String(opt.label) : "",
+    model_year: opt?.model_year ? String(opt.model_year).trim() : "",
+    stock_left:
+      opt?.stock_left != null && opt?.stock_left !== ""
+        ? Math.max(0, Number(opt.stock_left) || 0)
+        : null,
+    price: Number(opt?.price) || 0,
+    original_price: opt?.original_price ? Number(opt.original_price) : null,
+    emi_starting: opt?.emi_starting ? Number(opt.emi_starting) : null,
+    battery_capacity_kwh: opt?.battery_capacity_kwh ? Number(opt.battery_capacity_kwh) : null,
+    battery_health_percentage: isInventory
+      ? null
+      : opt?.battery_health_percentage != null && opt?.battery_health_percentage !== ""
+      ? Number(opt.battery_health_percentage)
+      : null,
+    real_range_km: opt?.real_range_km ? Number(opt.real_range_km) : null,
+    fast_charging_minutes: opt?.fast_charging_minutes ? Number(opt.fast_charging_minutes) : null,
+    motor_power_ps: opt?.motor_power_ps ? Number(opt.motor_power_ps) : null,
+    motor_torque_nm: opt?.motor_torque_nm ? Number(opt.motor_torque_nm) : null,
+    warranty_remaining: opt?.warranty_remaining ? String(opt.warranty_remaining) : "",
+    has_baas: Boolean(opt?.has_baas),
+    baas_upfront_price: opt?.baas_upfront_price ? Number(opt.baas_upfront_price) : null,
+    baas_price_per_km: opt?.baas_price_per_km ? Number(opt.baas_price_per_km) : null,
+    baas_monthly_rental: opt?.baas_monthly_rental ? Number(opt.baas_monthly_rental) : null,
+    baas_model_name: opt?.baas_model_name ? String(opt.baas_model_name) : "",
+  }));
+}
+
+export function normalizeModelYears(raw: unknown, fallbackYear?: number): number[] {
+  const fromArray = Array.isArray(raw)
+    ? raw
+    : typeof raw === "string"
+    ? raw.split(/[\s,]+/)
+    : [];
+  const parsed = Array.from(
+    new Set(
+      fromArray
+        .map((y) => Number(String(y).trim()))
+        .filter((y) => Number.isInteger(y) && y >= 1990 && y <= 2100)
+    )
+  ).sort((a, b) => a - b);
+  if (parsed.length > 0) return parsed;
+  if (fallbackYear && Number.isInteger(fallbackYear) && fallbackYear >= 1990) return [fallbackYear];
+  return [];
+}
+
 // Map a Supabase row to UsedVehicle
 export function mapRowToUsedVehicle(row: any): UsedVehicle {
+  const listingType = (row.listing_type as UsedVehicleListingType) || "detailed";
+  const isInventory = listingType === "inventory";
+  const batteryOptions = normalizeBatteryOptions(row.battery_options, isInventory);
+  const year = row.year || new Date().getFullYear();
+  const modelYears = isInventory
+    ? normalizeModelYears(
+        Array.isArray(row.model_years) && row.model_years.length > 0
+          ? row.model_years
+          : row.reg_month_year,
+        year
+      )
+    : [];
   return {
     id: row.id,
     slug: row.slug,
@@ -130,12 +220,13 @@ export function mapRowToUsedVehicle(row: any): UsedVehicle {
     brand: (row.brand || "").toUpperCase(),
     model: row.model || "",
     variant: row.variant || "",
-    year: row.year || new Date().getFullYear(),
+    year,
+    model_years: modelYears,
     reg_month_year: row.reg_month_year || "",
     body_type: row.body_type || "SUV",
     odometer_km: Number(row.odometer_km) || 0,
     ownership: row.ownership || "1st Owner",
-    listing_type: (row.listing_type as UsedVehicleListingType) || "detailed",
+    listing_type: listingType,
     stock_left: Math.max(0, Number(row.stock_left) || 0),
     price: Number(row.price) || 0,
     original_price: row.original_price ? Number(row.original_price) : null,
@@ -146,7 +237,11 @@ export function mapRowToUsedVehicle(row: any): UsedVehicle {
     registration_number: row.registration_number || "",
     color: row.color || "",
     battery_capacity_kwh: row.battery_capacity_kwh ? Number(row.battery_capacity_kwh) : null,
-    battery_health_percentage: row.battery_health_percentage ? Number(row.battery_health_percentage) : 95,
+    battery_health_percentage: isInventory
+      ? null
+      : row.battery_health_percentage
+      ? Number(row.battery_health_percentage)
+      : 95,
     real_range_km: row.real_range_km ? Number(row.real_range_km) : null,
     certified_range_km: row.certified_range_km ? Number(row.certified_range_km) : null,
     charging_time_hours: row.charging_time_hours ? Number(row.charging_time_hours) : null,
@@ -154,6 +249,7 @@ export function mapRowToUsedVehicle(row: any): UsedVehicle {
     motor_power_ps: row.motor_power_ps ? Number(row.motor_power_ps) : null,
     motor_torque_nm: row.motor_torque_nm ? Number(row.motor_torque_nm) : null,
     warranty_remaining: row.warranty_remaining || "",
+    battery_options: batteryOptions,
     insurance_type: row.insurance_type || "Comprehensive",
     insurance_valid_till: row.insurance_valid_till || "",
     source_type: (row.source_type as UsedVehicleSourceType) || "direct",

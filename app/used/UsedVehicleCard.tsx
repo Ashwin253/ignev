@@ -100,7 +100,10 @@ export default function UsedVehicleCard({ vehicle }: UsedVehicleCardProps) {
             {/* Title & Variant */}
             <div className="mb-2">
               <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">
-                {vehicle.brand} • {vehicle.year}
+                {vehicle.brand} •{" "}
+                {isInventory && vehicle.model_years && vehicle.model_years.length > 1
+                  ? vehicle.model_years.join(", ")
+                  : vehicle.year}
               </p>
               <div className="flex min-w-0 items-center gap-1.5">
                 <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-slate-600">
@@ -128,17 +131,30 @@ export default function UsedVehicleCard({ vehicle }: UsedVehicleCardProps) {
                 <span className="rounded-md bg-slate-100 px-2 py-1">{vehicle.odometer_km.toLocaleString()} km</span>
                 <span className="rounded-md bg-slate-100 px-2 py-1">{vehicle.ownership}</span>
               </>}
+              {Array.isArray(vehicle.battery_options) && vehicle.battery_options.length > 1 && (
+                <span className="rounded-md bg-emerald-50 px-2 py-1 text-emerald-800">
+                  {vehicle.battery_options.length} Battery Options
+                </span>
+              )}
+              {Array.isArray(vehicle.battery_options) && vehicle.battery_options.some((o) => o.has_baas) && (
+                <span className="rounded-md bg-sky-100 px-2 py-1 text-sky-900">BaaS</span>
+              )}
             </div>
 
             {/* Battery Health & Range Highlight */}
-            {(vehicle.battery_health_percentage || vehicle.real_range_km) && (
+            {((!isInventory && vehicle.battery_health_percentage) || vehicle.battery_capacity_kwh || vehicle.real_range_km) && (
               <div className="mb-3 flex items-center justify-between rounded-xl border border-emerald-100 bg-emerald-50/60 px-3 py-2 text-xs">
-                {vehicle.battery_health_percentage && (
+                {!isInventory && vehicle.battery_health_percentage ? (
                   <div className="flex items-center gap-1.5 text-emerald-950 font-bold">
                     <BatteryCharging size={14} className="text-emerald-700" />
                     <span>{vehicle.battery_health_percentage}% Health</span>
                   </div>
-                )}
+                ) : vehicle.battery_capacity_kwh ? (
+                  <div className="flex items-center gap-1.5 text-emerald-950 font-bold">
+                    <BatteryCharging size={14} className="text-emerald-700" />
+                    <span>{vehicle.battery_capacity_kwh} kWh</span>
+                  </div>
+                ) : <span />}
                 {vehicle.real_range_km && (
                   <div className="text-[11px] font-semibold text-slate-600">
                     ~{vehicle.real_range_km} km real range

@@ -7,7 +7,7 @@ import {
   CheckCircle2, AlertCircle, Wrench, ChevronDown, ChevronUp,
   Calculator, Sparkles, Car, Check, Info, ArrowRight, Clock, User
 } from "lucide-react";
-import type { UsedVehicle } from "../../lib/used-vehicles";
+import type { UsedVehicle, UsedVehicleBatteryOption } from "../../lib/used-vehicles";
 import { formatUsedVehiclePrice } from "../../lib/used-vehicles";
 import UsedVehicleGallery from "../UsedVehicleGallery";
 import UsedEnquiryModal from "../UsedEnquiryModal";
@@ -29,9 +29,42 @@ export default function UsedVehicleDetailsClient({
   const [loanTenureYears, setLoanTenureYears] = useState<number>(5);
   const [activeVisualCategory, setActiveVisualCategory] = useState<"all" | "outside" | "inside" | "tyres" | "details">("all");
   const [showAllVisuals, setShowAllVisuals] = useState(false);
+  const [selectedOptionIndex, setSelectedOptionIndex] = useState(0);
+  const [showBaas, setShowBaas] = useState(false);
 
-  const price = vehicle.price || 900000;
   const isInventory = vehicle.listing_type === "inventory";
+  const batteryOptions: UsedVehicleBatteryOption[] =
+    Array.isArray(vehicle.battery_options) && vehicle.battery_options.length > 0
+      ? vehicle.battery_options
+      : [
+          {
+            id: "default",
+            label: vehicle.variant || "",
+            price: vehicle.price || 900000,
+            original_price: vehicle.original_price ?? null,
+            emi_starting: vehicle.emi_starting ?? null,
+            battery_capacity_kwh: vehicle.battery_capacity_kwh ?? null,
+            battery_health_percentage: isInventory ? null : (vehicle.battery_health_percentage ?? 94),
+            real_range_km: vehicle.real_range_km ?? null,
+            fast_charging_minutes: vehicle.fast_charging_minutes ?? null,
+            motor_power_ps: vehicle.motor_power_ps ?? null,
+            motor_torque_nm: vehicle.motor_torque_nm ?? null,
+            warranty_remaining: vehicle.warranty_remaining || "",
+            has_baas: false,
+          },
+        ];
+
+  const activeOption = batteryOptions[selectedOptionIndex] || batteryOptions[0];
+  const activeStockLeft = activeOption.stock_left != null ? activeOption.stock_left : vehicle.stock_left;
+  const optionHasBaas = Boolean(
+    activeOption?.has_baas && (activeOption.baas_upfront_price || activeOption.baas_price_per_km)
+  );
+  const isBaasActive = showBaas && optionHasBaas;
+  const displayPrice =
+    isBaasActive && activeOption.baas_upfront_price
+      ? activeOption.baas_upfront_price
+      : activeOption.price || vehicle.price || 900000;
+  const price = displayPrice;
   const mediaImages = vehicle.media_images || [];
   const visibleVisuals = activeVisualCategory === "all"
     ? mediaImages
@@ -46,9 +79,16 @@ export default function UsedVehicleDetailsClient({
     (Math.pow(1 + monthlyRate, tenureMonths) - 1)
   );
 
-  const savingsVsNew = vehicle.original_price && vehicle.original_price > price
-    ? vehicle.original_price - price
+  const activeOriginalPrice = activeOption.original_price ?? vehicle.original_price;
+  const savingsVsNew = activeOriginalPrice && activeOriginalPrice > price
+    ? activeOriginalPrice - price
     : null;
+
+  const selectBatteryOption = (idx: number) => {
+    setSelectedOptionIndex(idx);
+    const next = batteryOptions[idx];
+    if (!next?.has_baas) setShowBaas(false);
+  };
 
   const openAction = (type: "test_drive" | "enquire") => {
     setModalType(type);
@@ -122,7 +162,7 @@ export default function UsedVehicleDetailsClient({
               </span>
             </div>
             <p className="mt-1 text-xs font-semibold text-slate-500">
-              {isInventory ? `${vehicle.stock_left} ${vehicle.stock_left === 1 ? "unit" : "units"} currently available • ${vehicle.city}` : `${vehicle.odometer_km.toLocaleString()} km • ${vehicle.ownership} • ${vehicle.city}`}
+              {isInventory ? `${activeStockLeft} ${activeStockLeft === 1 ? "unit" : "units"} currently available • ${vehicle.city}` : `${vehicle.odometer_km.toLocaleString()} km • ${vehicle.ownership} • ${vehicle.city}`}
             </p>
 
             {/* Share & Save listing actions */}
@@ -130,19 +170,90 @@ export default function UsedVehicleDetailsClient({
               <ListingActionButtons slug={vehicle.slug} label={vehicle.title} />
             </div>
 
+            {/* Battery Option & BaaS Selectors */}
+            {(batteryOptions.length > 1 || optionHasBaas) && (
+              <div className="mt-4 space-y-2.5 border-t border-slate-100 pt-4">
+                {batteryOptions.length > 1 && (
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Battery / Variant Option
+                    </span>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {batteryOptions.map((opt, idx) => {
+                        const baseLabel =
+                          opt.label ||
+                          (opt.battery_capacity_kwh ? `${opt.battery_capacity_kwh} kWh` : `Option ${idx + 1}`);
+                        const label = opt.model_year ? `${baseLabel} (${opt.model_year})` : baseLabel;
+                        return (
+                          <button
+                            key={opt.id || idx}
+                            type="button"
+                            onClick={() => selectBatteryOption(idx)}
+                            className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                              idx === selectedOptionIndex
+                                ? "border-emerald-600 bg-emerald-50 text-emerald-900"
+                                : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                            }`}
+                          >
+                            {label}
+                            {opt.has_baas && (
+                              <span className="ml-1.5 rounded bg-sky-100 px-1 py-0.5 text-[9px] font-extrabold text-sky-900">
+                                BaaS
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {optionHasBaas && (
+                  <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowBaas(false)}
+                      className={`rounded-lg py-2 text-xs font-bold transition ${
+                        !isBaasActive ? "bg-white text-slate-900 shadow-xs" : "text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      Standard (With Battery)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowBaas(true)}
+                      className={`rounded-lg py-2 text-xs font-bold transition ${
+                        isBaasActive ? "bg-[#a5e6d1] text-slate-950 font-extrabold shadow-xs" : "text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      BaaS (Battery Rental)
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Price Row */}
             <div className="mt-4 border-t border-slate-100 pt-4 sm:mt-5">
-              <span className="text-xs font-bold uppercase text-slate-400">Special Offer Price</span>
+              <span className="text-xs font-bold uppercase text-slate-400">
+                {isBaasActive ? "BaaS Upfront Price (Ex-Battery)" : "Special Offer Price"}
+              </span>
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="text-3xl font-black text-slate-900 sm:text-4xl">
-                  {formatUsedVehiclePrice(vehicle.price)}
+                  {formatUsedVehiclePrice(price)}
                 </span>
-                {vehicle.original_price && vehicle.original_price > vehicle.price && (
+                {activeOriginalPrice && activeOriginalPrice > price && (
                   <span className="text-sm font-bold text-slate-400 line-through">
-                    New: {formatUsedVehiclePrice(vehicle.original_price)}
+                    New: {formatUsedVehiclePrice(activeOriginalPrice)}
                   </span>
                 )}
               </div>
+              {isBaasActive && activeOption.baas_price_per_km && (
+                <p className="mt-1 text-xs font-bold text-emerald-700">
+                  + ₹{activeOption.baas_price_per_km}/km battery rental
+                  {activeOption.baas_monthly_rental ? ` • Min. ₹${activeOption.baas_monthly_rental.toLocaleString("en-IN")}/mo` : ""}
+                </p>
+              )}
 
               {savingsVsNew && (
                 <div className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-800">
@@ -181,14 +292,21 @@ export default function UsedVehicleDetailsClient({
             <h2 className="text-base font-extrabold text-slate-900 mb-4">{isInventory ? "Inventory Overview" : "Vehicle Overview"}</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
               {isInventory && <>
-                <div className="rounded-2xl border border-violet-100 bg-violet-50 p-3.5"><span className="text-[11px] font-bold uppercase text-violet-500">Stock left</span><p className="mt-0.5 text-sm font-extrabold text-violet-900">{vehicle.stock_left} {vehicle.stock_left === 1 ? "unit" : "units"}</p></div>
+                <div className="rounded-2xl border border-violet-100 bg-violet-50 p-3.5"><span className="text-[11px] font-bold uppercase text-violet-500">Stock left</span><p className="mt-0.5 text-sm font-extrabold text-violet-900">{activeStockLeft} {activeStockLeft === 1 ? "unit" : "units"}</p></div>
                 <div className="rounded-2xl bg-slate-50 p-3.5 border border-slate-100">
-                  <span className="text-[11px] font-bold uppercase text-slate-400">Reg. Year</span>
-                  <p className="mt-0.5 text-sm font-extrabold text-slate-800">{vehicle.reg_month_year || vehicle.year}</p>
+                  <span className="text-[11px] font-bold uppercase text-slate-400">
+                    {activeOption.model_year || (vehicle.model_years && vehicle.model_years.length > 1) ? "Model Years" : "Model Year"}
+                  </span>
+                  <p className="mt-0.5 text-sm font-extrabold text-slate-800">
+                    {activeOption.model_year ||
+                      (vehicle.model_years && vehicle.model_years.length > 1
+                        ? vehicle.model_years.join(", ")
+                        : vehicle.reg_month_year || vehicle.year)}
+                  </p>
                 </div>
                 <div className="rounded-2xl bg-slate-50 p-3.5 border border-slate-100">
                   <span className="text-[11px] font-bold uppercase text-slate-400">Real Range</span>
-                  <p className="mt-0.5 text-sm font-extrabold text-slate-800">~{vehicle.real_range_km || 220} km</p>
+                  <p className="mt-0.5 text-sm font-extrabold text-slate-800">~{activeOption.real_range_km || vehicle.real_range_km || 220} km</p>
                 </div>
                 <div className="rounded-2xl bg-slate-50 p-3.5 border border-slate-100">
                   <span className="text-[11px] font-bold uppercase text-slate-400">Location</span>
@@ -264,20 +382,47 @@ export default function UsedVehicleDetailsClient({
                   <span>EV Battery &amp; Motor Health Report</span>
                 </span>
                 <h3 className="mt-1 text-lg font-extrabold text-slate-900">
-                  Certified Battery State of Health: {vehicle.battery_health_percentage || 94}% SoH
+                  {isInventory
+                    ? "Battery & Motor Specifications"
+                    : `Certified Battery State of Health: ${activeOption.battery_health_percentage ?? vehicle.battery_health_percentage ?? 94}% SoH`}
                 </h3>
               </div>
 
               <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs">
-                <ShieldCheck size={14} /> Certified Healthy
+                <ShieldCheck size={14} /> {isInventory ? "Verified Specs" : "Certified Healthy"}
               </div>
             </div>
+
+            {batteryOptions.length > 1 && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {batteryOptions.map((opt, idx) => {
+                  const baseLabel =
+                    opt.label ||
+                    (opt.battery_capacity_kwh ? `${opt.battery_capacity_kwh} kWh` : `Option ${idx + 1}`);
+                  const label = opt.model_year ? `${baseLabel} (${opt.model_year})` : baseLabel;
+                  return (
+                    <button
+                      key={opt.id || idx}
+                      type="button"
+                      onClick={() => selectBatteryOption(idx)}
+                      className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                        idx === selectedOptionIndex
+                          ? "border-emerald-600 bg-emerald-600 text-white shadow-xs"
+                          : "border-emerald-200 bg-white text-slate-700 hover:border-emerald-400"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             <div className="mt-4 grid grid-cols-2 gap-3 sm:mt-5 sm:grid-cols-4 sm:gap-4">
               <div className="rounded-2xl bg-white p-3.5 border border-emerald-100 shadow-2xs">
                 <span className="text-[11px] font-semibold text-slate-500">Real Driving Range</span>
                 <p className="mt-1 text-lg font-black text-slate-900">
-                  ~{vehicle.real_range_km || 220} km
+                  ~{activeOption.real_range_km || vehicle.real_range_km || 220} km
                 </p>
                 <span className="text-[10px] text-slate-400">Tested full charge</span>
               </div>
@@ -285,7 +430,7 @@ export default function UsedVehicleDetailsClient({
               <div className="rounded-2xl bg-white p-3.5 border border-emerald-100 shadow-2xs">
                 <span className="text-[11px] font-semibold text-slate-500">Battery Pack</span>
                 <p className="mt-1 text-lg font-black text-slate-900">
-                  {vehicle.battery_capacity_kwh ? `${vehicle.battery_capacity_kwh} kWh` : "Li-ion Pack"}
+                  {(activeOption.battery_capacity_kwh || vehicle.battery_capacity_kwh) ? `${activeOption.battery_capacity_kwh || vehicle.battery_capacity_kwh} kWh` : "Li-ion Pack"}
                 </p>
                 <span className="text-[10px] text-slate-400">Liquid-cooled IP67</span>
               </div>
@@ -293,7 +438,7 @@ export default function UsedVehicleDetailsClient({
               <div className="rounded-2xl bg-white p-3.5 border border-emerald-100 shadow-2xs">
                 <span className="text-[11px] font-semibold text-slate-500">Fast Charging</span>
                 <p className="mt-1 text-lg font-black text-slate-900">
-                  {vehicle.fast_charging_minutes || 60} mins
+                  {activeOption.fast_charging_minutes || vehicle.fast_charging_minutes || 60} mins
                 </p>
                 <span className="text-[10px] text-slate-400">10% to 80% DC Fast</span>
               </div>
@@ -301,16 +446,39 @@ export default function UsedVehicleDetailsClient({
               <div className="rounded-2xl bg-white p-3.5 border border-emerald-100 shadow-2xs">
                 <span className="text-[11px] font-semibold text-slate-500">Peak Motor Power</span>
                 <p className="mt-1 text-lg font-black text-slate-900">
-                  {vehicle.motor_power_ps ? `${vehicle.motor_power_ps} PS` : "Instant Torque"}
+                  {(activeOption.motor_power_ps || vehicle.motor_power_ps) ? `${activeOption.motor_power_ps || vehicle.motor_power_ps} PS` : "Instant Torque"}
                 </p>
-                <span className="text-[10px] text-slate-400">{vehicle.motor_torque_nm || 245} Nm torque</span>
+                <span className="text-[10px] text-slate-400">{activeOption.motor_torque_nm || vehicle.motor_torque_nm || 245} Nm torque</span>
               </div>
             </div>
 
-            {vehicle.warranty_remaining && (
+            {isBaasActive && (
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 rounded-2xl border border-sky-200 bg-sky-50/70 p-3.5 text-xs">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">BaaS Rental Rate</span>
+                  <p className="mt-0.5 text-sm font-black text-slate-900">
+                    {activeOption.baas_price_per_km ? `₹${activeOption.baas_price_per_km}/km` : "—"}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Min. Monthly Bill</span>
+                  <p className="mt-0.5 text-sm font-black text-slate-900">
+                    {activeOption.baas_monthly_rental ? `₹${activeOption.baas_monthly_rental.toLocaleString("en-IN")}/mo` : "—"}
+                  </p>
+                </div>
+                <div className="col-span-2 sm:col-span-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Leasing Partner</span>
+                  <p className="mt-0.5 text-sm font-black text-slate-900">
+                    {activeOption.baas_model_name || "OEM Leasing Partner"}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {(activeOption.warranty_remaining || vehicle.warranty_remaining) && (
               <div className="mt-4 flex items-center gap-2 rounded-2xl bg-emerald-100/60 px-4 py-2.5 text-xs font-bold text-emerald-950">
                 <Award size={16} className="text-emerald-700 shrink-0" />
-                <span>{vehicle.warranty_remaining}</span>
+                <span>{activeOption.warranty_remaining || vehicle.warranty_remaining}</span>
               </div>
             )}
           </div>

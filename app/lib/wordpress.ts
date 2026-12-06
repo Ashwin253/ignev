@@ -275,6 +275,8 @@ export type BatteryVariant = {
   discontinued_date?: string | null;
   usage_type?: string | null;
   continuing_variant_id?: string | null;
+  has_baas?: boolean;
+  baas_model_name?: string;
   baas_monthly_rental?: string;
   launch_date?: string | null;
 };

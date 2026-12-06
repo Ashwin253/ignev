@@ -109,7 +109,7 @@ const getProductSupportedNetworks = (brand: string, type: string): string[] => {
 };
 
 export default function ProductMainUI({ item, slug, dbFuelPrices = [], content = [], offers = [] }: { item: EvListing; slug: string; dbFuelPrices?: any[]; content?: any[]; offers?: any[] }) {
-  const { selectedIndex, showBaas, activeVariants, setSelectedIndex: onSelect, setShowBaas: onToggleBaas } = useProductSelection();
+  const { selectedIndex, showBaas, selectedVariantSupportsBaas, activeVariants, setSelectedIndex: onSelect, setShowBaas: onToggleBaas } = useProductSelection();
   const [activeTab, setActiveTab] = useState<TabKey>("pricing");
   const [usageFilter, setUsageFilter] = useState("All");
 
@@ -166,7 +166,10 @@ export default function ProductMainUI({ item, slug, dbFuelPrices = [], content =
 
   const selectedVariantName = activeVariant?.modelName || (activeVariant?.capacity? `${activeVariant.capacity} kWh` : "");
   const activeBatterySpec = item.batterySpecs.find(s => s.variantName === selectedVariantName) || item.batterySpecs[selectedIndex];
-  const displayPriceRaw = isPriceBlank ? "" : (activeVariant?.price || item.prices?.[selectedIndex] || item.prices?.[0] || "");
+  const isBaasActive = showBaas && selectedVariantSupportsBaas;
+  const displayPriceRaw = isBaasActive
+    ? (activeVariant?.baseprice || activeVariant?.price || item.prices?.[selectedIndex] || item.prices?.[0] || "")
+    : (isPriceBlank ? "" : (activeVariant?.price || item.prices?.[selectedIndex] || item.prices?.[0] || ""));
   const priceVal = parseFloat(cleanPrice(displayPriceRaw)) || 10;
   const currentPrice = priceVal > 1000? priceVal : priceVal * 100000;
   const specificPriceStr = useMemo(() => {
@@ -393,11 +396,33 @@ export default function ProductMainUI({ item, slug, dbFuelPrices = [], content =
           {activeTab === "pricing" && (
             <div className="space-y-4">
               <div className="rounded-2xl bg-gradient-to-br from-zinc-50 to-white p-5 border border-zinc-200/60 space-y-3.5">
+                {selectedVariantSupportsBaas && (
+                  <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-zinc-100 p-1">
+                    <button
+                      type="button"
+                      onClick={() => onToggleBaas(false)}
+                      className={`rounded-lg py-2 text-xs font-bold transition ${
+                        !isBaasActive ? "bg-white text-zinc-900 shadow-xs" : "text-zinc-500 hover:text-zinc-800"
+                      }`}
+                    >
+                      Standard (With Battery)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onToggleBaas(true)}
+                      className={`rounded-lg py-2 text-xs font-bold transition ${
+                        isBaasActive ? "bg-[#a5e6d1] text-slate-950 font-extrabold shadow-xs" : "text-zinc-500 hover:text-zinc-800"
+                      }`}
+                    >
+                      BaaS (Battery Rental)
+                    </button>
+                  </div>
+                )}
                 {/* 40% width Price : 60% width CTA button */}
                 <div className="flex items-center justify-between gap-3">
                   <div className="w-[40%] shrink-0">
                     <p className="text-xs uppercase tracking-wide text-zinc-500 font-medium mb-1 truncate">
-                      {showBaas ? "BaaS Starting at" : "Starting at"}
+                      {isBaasActive ? "BaaS Upfront" : "Starting at"}
                     </p>
                     {specificPriceStr ? (
                       <p className="text-2xl sm:text-[32px] font-semibold tracking-tight leading-none truncate">

@@ -245,19 +245,28 @@ export function ProductHighlights({
 export function ProductVariants({ item, title }: { item: EvListing; title: string }) {
   const { activeVariants, selectedIndex, setSelectedIndex, showBaas } = useProductSelection();
   if (!activeVariants.length) return null;
-  const variants = activeVariants.map((v, i) => ({
-    v,
-    name: v.modelName || (v.capacity ? `${v.capacity} kWh` : `Variant ${i + 1}`),
-    selected: i === selectedIndex,
-    price: showBaas ? (v.baseprice ? `₹${toLakh(v.baseprice).toFixed(2)} L` : v.price_baas ? `₹${v.price_baas}/km` : "—") : v.price ? `₹${toLakh(v.price).toFixed(2)} L` : "TBA",
-  }));
+  const variants = activeVariants.map((v, i) => {
+    const hasBaas = Boolean(v.has_baas || v.price_baas || v.baseprice || v.baas_monthly_rental);
+    const useBaasPrice = showBaas && hasBaas;
+    const price = useBaasPrice
+      ? (v.baseprice ? `₹${toLakh(v.baseprice).toFixed(2)} L` : v.price_baas ? `₹${v.price_baas}/km` : "—")
+      : v.price ? `₹${toLakh(v.price).toFixed(2)} L` : "TBA";
+    return {
+      v,
+      hasBaas,
+      useBaasPrice,
+      name: v.modelName || (v.capacity ? `${v.capacity} kWh` : `Variant ${i + 1}`),
+      selected: i === selectedIndex,
+      price,
+    };
+  });
 
   return (
     <div id="variants" className="scroll-mt-32">
       <Eyebrow>Choose your variant</Eyebrow>
       <h2 className="mt-3 text-3xl font-extrabold text-ink sm:text-4xl">Variants &amp; prices</h2>
       <div className="mt-6 space-y-3 md:hidden">
-        {variants.map(({ v, name, selected, price }, i) => (
+        {variants.map(({ v, hasBaas, name, selected, price }, i) => (
           <article key={i} className={cx("overflow-hidden rounded-2xl border transition", selected ? "border-brand bg-brand-soft/30" : "border-line bg-white")}>
             <button
               type="button"
@@ -269,7 +278,10 @@ export function ProductVariants({ item, title }: { item: EvListing; title: strin
                 {selected && <Check size={11} strokeWidth={3.5} />}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block font-extrabold text-ink">{name}</span>
+                <span className="flex flex-wrap items-center gap-1.5 font-extrabold text-ink">
+                  <span>{name}</span>
+                  {hasBaas && <span className="rounded bg-sky-soft px-1.5 py-0.5 text-[10px] font-bold text-[#0a4a30]">BaaS</span>}
+                </span>
                 {v.discontinued && <span className="mt-0.5 block text-[11px] font-bold text-coral">Discontinued</span>}
               </span>
               <span className="shrink-0 text-right">
@@ -303,7 +315,7 @@ export function ProductVariants({ item, title }: { item: EvListing; title: strin
               <span>Charging</span>
               <span>{showBaas ? "Starting rate" : "Starting at"}</span>
             </div>
-            {variants.map(({ v, name, selected, price }, i) => (
+            {variants.map(({ v, hasBaas, name, selected, price }, i) => (
               <div
                 key={i}
                 onClick={() => setSelectedIndex(i)}
@@ -317,7 +329,10 @@ export function ProductVariants({ item, title }: { item: EvListing; title: strin
                     {selected && <Check size={11} strokeWidth={3.5} />}
                   </span>
                   <div>
-                    <p className="font-extrabold text-ink">{name}</p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="font-extrabold text-ink">{name}</p>
+                      {hasBaas && <span className="rounded bg-sky-soft px-1.5 py-0.5 text-[10px] font-bold text-[#0a4a30]">BaaS</span>}
+                    </div>
                     {v.discontinued && <p className="text-[11px] font-bold text-coral">Discontinued</p>}
                   </div>
                 </div>
@@ -350,8 +365,12 @@ function Cell({ label, value }: { label: string; value: string }) {
 /* EMI estimator                                                       */
 /* ---------------------------------------------------------------- */
 export function ProductEmi({ title }: { title: string }) {
-  const { activeVariants, selectedIndex } = useProductSelection();
-  const lakh = toLakh(activeVariants[selectedIndex]?.price);
+  const { activeVariants, selectedIndex, showBaas, selectedVariantSupportsBaas } = useProductSelection();
+  const activeVar = activeVariants[selectedIndex];
+  const rawPrice = showBaas && selectedVariantSupportsBaas
+    ? (activeVar?.baseprice || activeVar?.price)
+    : activeVar?.price;
+  const lakh = toLakh(rawPrice);
   const price = lakh * 100000;
   const [down, setDown] = useState(20);
   const [months, setMonths] = useState(36);

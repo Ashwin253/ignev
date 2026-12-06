@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getUsedVehicles, mapRowToUsedVehicle } from "../../lib/used-vehicles";
+import { getUsedVehicles, mapRowToUsedVehicle, normalizeBatteryOptions, normalizeModelYears } from "../../lib/used-vehicles";
 import { supabaseEnabled, supabaseAsUser, bearerToken } from "../../lib/supabase";
 
 export async function GET(req: Request) {
@@ -50,8 +50,14 @@ export async function POST(req: Request) {
 
     const brand = String(body.brand).toUpperCase().trim();
     const model = String(body.model || body.title).trim();
-    const year = Number(body.year) || new Date().getFullYear();
     const listingType = body.listing_type === "inventory" ? "inventory" : "detailed";
+    const isInventory = listingType === "inventory";
+    const fallbackYear = Number(body.year) || new Date().getFullYear();
+    const modelYears = isInventory ? normalizeModelYears(body.model_years, fallbackYear) : [];
+    const year = modelYears.length > 0 ? Math.max(...modelYears) : fallbackYear;
+    const batteryOptions = normalizeBatteryOptions(body.battery_options, isInventory);
+    const primaryOption = batteryOptions[0];
+    const effectivePrice = Number(primaryOption?.price || body.price) || 0;
     const rawSlug = (body.slug || `${year}-${brand}-${model}-${body.variant || ""}-${body.city || "noida"}`)
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
@@ -59,36 +65,40 @@ export async function POST(req: Request) {
 
     const slug = rawSlug || `ev-used-${Date.now()}`;
 
-    const newVehicleData = {
+    const newVehicleData: Record<string, unknown> = {
       slug,
       title: body.title,
       brand,
       model,
       variant: body.variant || "",
       year,
-      reg_month_year: body.reg_month_year || "",
+      model_years: modelYears,
+      reg_month_year: isInventory && modelYears.length > 0 ? modelYears.join(", ") : (body.reg_month_year || ""),
       body_type: body.body_type || "SUV",
       odometer_km: Number(body.odometer_km) || 0,
       ownership: body.ownership || "1st Owner",
       listing_type: listingType,
-      stock_left: listingType === "inventory" ? Math.max(0, Number(body.stock_left) || 0) : 0,
-      price: Number(body.price) || 0,
-      original_price: body.original_price ? Number(body.original_price) : null,
-      emi_starting: body.emi_starting ? Number(body.emi_starting) : Math.round((Number(body.price) || 0) * 0.0195),
+      stock_left: isInventory ? Math.max(0, Number(body.stock_left) || 0) : 0,
+      price: effectivePrice,
+      original_price: primaryOption?.original_price ?? (body.original_price ? Number(body.original_price) : null),
+      emi_starting: primaryOption?.emi_starting ?? (body.emi_starting ? Number(body.emi_starting) : Math.round(effectivePrice * 0.0195)),
       city: body.city || "Noida",
       state: body.state || "Delhi NCR",
       rto: body.rto || "",
       registration_number: body.registration_number || "",
       color: body.color || "",
-      battery_capacity_kwh: body.battery_capacity_kwh ? Number(body.battery_capacity_kwh) : null,
-      battery_health_percentage: body.battery_health_percentage ? Number(body.battery_health_percentage) : 95,
-      real_range_km: body.real_range_km ? Number(body.real_range_km) : null,
+      battery_capacity_kwh: primaryOption?.battery_capacity_kwh ?? (body.battery_capacity_kwh ? Number(body.battery_capacity_kwh) : null),
+      battery_health_percentage: isInventory
+        ? null
+        : primaryOption?.battery_health_percentage ?? (body.battery_health_percentage ? Number(body.battery_health_percentage) : 95),
+      real_range_km: primaryOption?.real_range_km ?? (body.real_range_km ? Number(body.real_range_km) : null),
       certified_range_km: body.certified_range_km ? Number(body.certified_range_km) : null,
       charging_time_hours: body.charging_time_hours ? Number(body.charging_time_hours) : null,
-      fast_charging_minutes: body.fast_charging_minutes ? Number(body.fast_charging_minutes) : null,
-      motor_power_ps: body.motor_power_ps ? Number(body.motor_power_ps) : null,
-      motor_torque_nm: body.motor_torque_nm ? Number(body.motor_torque_nm) : null,
-      warranty_remaining: body.warranty_remaining || "",
+      fast_charging_minutes: primaryOption?.fast_charging_minutes ?? (body.fast_charging_minutes ? Number(body.fast_charging_minutes) : null),
+      motor_power_ps: primaryOption?.motor_power_ps ?? (body.motor_power_ps ? Number(body.motor_power_ps) : null),
+      motor_torque_nm: primaryOption?.motor_torque_nm ?? (body.motor_torque_nm ? Number(body.motor_torque_nm) : null),
+      warranty_remaining: primaryOption?.warranty_remaining ?? (body.warranty_remaining || ""),
+      battery_options: batteryOptions,
       insurance_type: body.insurance_type || "Comprehensive",
       insurance_valid_till: body.insurance_valid_till || "",
       source_type: body.source_type || "direct",

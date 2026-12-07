@@ -5918,9 +5918,26 @@ function LoginScreen({ supabase, loginError, setLoginError, onSuccess }: { supab
   const [message, setMessage] = useState("");
 
   const handlePasswordLogin = async (e: React.FormEvent) => { e.preventDefault(); setLoading(true); setLoginError(""); const { data, error } = await supabase.auth.signInWithPassword({ email, password }); if (error) { setLoginError(error.message); setLoading(false); return; } onSuccess(data.user); setLoading(false); };
-  const handleSendOtp = async (e: React.FormEvent) => { e.preventDefault(); setLoading(true); setLoginError(""); setMessage(""); const { error } = await supabase.auth.signInWithOtp({ email }); if (error) { setLoginError(error.message); setLoading(false); return; } setMessage("Check your email for the login code."); setLoading(false); };
+  const handleSendOtp = async (e: React.FormEvent) => { e.preventDefault(); setLoading(true); setLoginError(""); setMessage(""); const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: `${window.location.origin}/team`, shouldCreateUser: false } }); if (error) { setLoginError(error.message); setLoading(false); return; } setMessage("Check your email for the login link or code."); setLoading(false); };
   const handleVerifyOtp = async (e: React.FormEvent) => { e.preventDefault(); setLoading(true); setLoginError(""); const { data, error } = await supabase.auth.verifyOtp({ email, token: otp, type: "email" }); if (error) { setLoginError(error.message); setLoading(false); return; } onSuccess(data.user); setLoading(false); };
   const handleForgotPassword = async (e: React.FormEvent) => { e.preventDefault(); setLoading(true); setLoginError(""); setMessage(""); const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/team` }); if (error) { setLoginError(error.message); setLoading(false); return; } setMessage("Password reset link sent."); setLoading(false); };
+  const handleGoogleLogin = async () => {
+    setLoading(true);
+    setLoginError("");
+    setMessage("");
+
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: `${window.location.origin}/team` },
+      });
+      if (error) setLoginError(error.message);
+    } catch (error) {
+      setLoginError(error instanceof Error ? error.message : "Unable to start Google sign-in.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4">
@@ -5933,18 +5950,32 @@ function LoginScreen({ supabase, loginError, setLoginError, onSuccess }: { supab
           <button onClick={() => { setMode("password"); setLoginError(""); setMessage(""); }} className={`flex-1 rounded-lg py-2 text-xs font-bold transition-all ${mode === "password" ? "bg-white text-slate-900 shadow-sm" : "text-ink-mute"}`}>Password</button>
           <button onClick={() => { setMode("otp"); setLoginError(""); setMessage(""); }} className={`flex-1 rounded-lg py-2 text-xs font-bold transition-all ${mode === "otp" ? "bg-white text-slate-900 shadow-sm" : "text-ink-mute"}`}>Email OTP</button>
         </div>
+        <button
+          type="button"
+          onClick={handleGoogleLogin}
+          disabled={loading}
+          className="mb-5 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.09-1.92 3.27-4.75 3.27-8.1Z" />
+            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.65l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.15v2.84A11 11 0 0 0 12 23Z" />
+            <path fill="#FBBC05" d="M5.84 14.11A6.6 6.6 0 0 1 5.5 12c0-.73.13-1.44.34-2.11V7.05H2.15A11 11 0 0 0 1 12c0 1.78.43 3.46 1.15 4.95l3.69-2.84Z" />
+            <path fill="#EA4335" d="M12 5.36c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1a11 11 0 0 0-9.85 6.05l3.69 2.84C6.71 7.29 9.14 5.36 12 5.36Z" />
+          </svg>
+          Continue with Google
+        </button>
         {mode === "password" && (
           <form onSubmit={handlePasswordLogin} className="space-y-4">
             <label className="block"><span className="text-[10px] font-bold uppercase text-ink-mute">Email</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="mt-1 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-brand" /></label>
             <label className="block"><span className="text-[10px] font-bold uppercase text-ink-mute">Password</span><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required className="mt-1 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-brand" /></label>
-            <button type="submit" disabled={loading} className="w-full rounded-xl bg-white py-3 text-sm font-bold text-white hover:bg-emerald-600 disabled:opacity-50">{loading ? "Signing in..." : "Sign In"}</button>
+            <button type="submit" disabled={loading} className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50">{loading ? "Signing in..." : "Sign In"}</button>
             <button type="button" onClick={() => { setMode("forgot"); setLoginError(""); setMessage(""); }} className="w-full text-center text-xs text-emerald-600 font-medium">Forgot password?</button>
           </form>
         )}
         {mode === "otp" && !message && (
           <form onSubmit={handleSendOtp} className="space-y-4">
             <label className="block"><span className="text-[10px] font-bold uppercase text-ink-mute">Email</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="mt-1 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-brand" /></label>
-            <button type="submit" disabled={loading} className="w-full rounded-xl bg-white py-3 text-sm font-bold text-white hover:bg-emerald-600 disabled:opacity-50">{loading ? "Sending..." : "Send Login Code"}</button>
+            <button type="submit" disabled={loading} className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50">{loading ? "Sending..." : "Send Login Link / Code"}</button>
           </form>
         )}
         {mode === "otp" && message && (
@@ -5956,7 +5987,7 @@ function LoginScreen({ supabase, loginError, setLoginError, onSuccess }: { supab
         {mode === "forgot" && (
           <form onSubmit={handleForgotPassword} className="space-y-4">
             <label className="block"><span className="text-[10px] font-bold uppercase text-ink-mute">Email</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="mt-1 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-brand" /></label>
-            <button type="submit" disabled={loading} className="w-full rounded-xl bg-white py-3 text-sm font-bold text-white hover:bg-emerald-600 disabled:opacity-50">{loading ? "Sending..." : "Send Reset"}</button>
+            <button type="submit" disabled={loading} className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50">{loading ? "Sending..." : "Send Reset"}</button>
             <button type="button" onClick={() => { setMode("password"); setMessage(""); }} className="w-full text-center text-xs text-ink-mute">← Back to login</button>
           </form>
         )}

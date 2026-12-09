@@ -175,7 +175,7 @@ export default function Header() {
               title={user ? user.displayName || "My profile" : "Login / Register"}
             >
               {user?.photoURL ? (
-                <Image src={user.photoURL} alt="" width={40} height={40} className="h-full w-full rounded-full object-cover" />
+                <Image src={user.photoURL} alt="" width={40} height={40} unoptimized className="h-full w-full rounded-full object-cover" />
               ) : (
                 <User size={17} />
               )}

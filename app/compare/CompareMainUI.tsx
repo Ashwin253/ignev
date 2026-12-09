@@ -219,7 +219,7 @@ export default function CompareMainUI({
                     <X size={12} /> Remove
                   </button>
                   <div className="relative aspect-video overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
-                    <Image src={getVehiclePhoto(p.photo, p)} alt={p.title} fill className="object-cover" />
+                    <Image src={getVehiclePhoto(p.photo, p)} alt={p.title} fill sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 320px" className="object-cover" />
                   </div>
                   <div className="space-y-1">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">{p.brand}</p>

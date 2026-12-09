@@ -299,7 +299,7 @@ export default function UsedVehicleGallery({
                   : "border-slate-200 opacity-70 hover:opacity-100"
               }`}
             >
-              <Image src={item.url} alt={item.title || `Thumb ${idx + 1}`} fill className="object-cover" />
+              <Image src={item.url} alt={item.title || `Thumb ${idx + 1}`} fill sizes="(max-width: 640px) 64px, 80px" className="object-cover" />
               <span className="absolute bottom-0 inset-x-0 bg-black/60 text-[9px] text-white text-center font-bold py-0.2 capitalize">
                 {item.category}
               </span>
@@ -333,6 +333,7 @@ export default function UsedVehicleGallery({
                   src={activePhoto?.url || items[0].url}
                   alt="Fullscreen view"
                   fill
+                  sizes="100vw"
                   className="object-contain"
                 />
 

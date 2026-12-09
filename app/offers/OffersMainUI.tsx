@@ -101,6 +101,7 @@ export default function OffersMainUI({ offers }: { offers: WPOfferPage[] }) {
                     src={offer.image}
                     alt={offer.title}
                     fill
+                    sizes="(max-width: 640px) 100vw, 50vw"
                     className="object-cover group-hover:scale-105 transition-transform duration-1000"
                   />
                 ) : (
@@ -163,6 +164,7 @@ export default function OffersMainUI({ offers }: { offers: WPOfferPage[] }) {
                   src={selectedOffer.image}
                   alt={selectedOffer.title}
                   fill
+                  sizes="(max-width: 1024px) 100vw, 66vw"
                   className="object-contain lg:object-cover"
                 />
               </div>

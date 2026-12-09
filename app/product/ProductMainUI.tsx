@@ -533,6 +533,7 @@ export default function ProductMainUI({ item, slug, dbFuelPrices = [], content =
                               src={offer.image} 
                               alt="Offer Banner" 
                               fill 
+                              sizes="(max-width: 1024px) 100vw, 360px"
                               className="object-cover"
                             />
                           </div>

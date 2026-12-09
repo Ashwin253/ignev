@@ -15,11 +15,16 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["192.168.137.1"],
 
   images: {
-    // The platform image optimizer is metered per source image and, once the
-    // quota is exhausted, answers 402 for every photo — which took the used
-    // listings offline. Serve images directly instead; local assets are
-    // pre-compressed and remote photos come from CDNs already.
-    unoptimized: true,
+    // Optimization is ON again now that the Vercel plan has headroom. The
+    // allowance (image transformations / cache reads / cache writes) resets
+    // every billing cycle; on a paid plan extra usage is billed instead of
+    // returning 402, so listings stay online. Keep the knobs below tight to
+    // keep the monthly transformation count low.
+
+    // Only quality 75 is allowed. Next 16 requires this allowlist; any other
+    // value is clamped to the nearest entry, so stray `quality` props cannot
+    // create extra cache variants.
+    qualities: [75],
 
     // Single output format: WebP only. AVIF compresses ~20% smaller but takes
     // ~50% longer to encode, and Next caches one variant per format — so

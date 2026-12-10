@@ -11,15 +11,19 @@ import {
   Trash2,
 } from "lucide-react";
 import PrompterStage from "./PrompterStage";
+import ColorPicker from "./ColorPicker";
 import {
   DEFAULT_SETTINGS,
   PROMPT_THEMES,
   SAMPLE_SCRIPT,
   SCRIPT_KEY,
   SETTINGS_KEY,
+  TEXT_PRESETS,
   formatClock,
+  chunkLines,
   parseSettings,
   readStorage,
+  resolveTheme,
   tidyScript,
   tokenizeScript,
   totalDurationMs,
@@ -28,6 +32,7 @@ import {
   type PromptView,
   type PrompterSettings,
   type PromptLayout,
+  type PromptShade,
 } from "./prompter";
 
 const SCRIPT_LIMIT = 200_000;
@@ -71,6 +76,10 @@ export default function WordplayClient() {
   const script = useMemo(() => tokenizeScript(raw), [raw]);
   const totalMs = totalDurationMs(script, settings.wpm);
   const wordCount = script.words.length;
+  const previewLines = useMemo(
+    () => chunkLines(script.words, settings.scrollWords).slice(0, 3),
+    [script.words, settings.scrollWords],
+  );
 
   const patchSettings = useCallback((patch: Partial<PrompterSettings>) => {
     setSettings((prev) => ({ ...prev, ...patch }));
@@ -95,7 +104,7 @@ export default function WordplayClient() {
     }
   }, [raw]);
 
-  const theme = PROMPT_THEMES[settings.theme];
+  const theme = resolveTheme(settings);
 
   if (mode === "run") {
     return (
@@ -238,14 +247,25 @@ export default function WordplayClient() {
               </div>
             </Field>
 
-            <Field label="Words on screen" hint={`${settings.wordsPerLine} words`}>
-              <Segmented
-                ariaLabel="Words on screen"
-                value={settings.wordsPerLine}
-                onChange={(value) => patchSettings({ wordsPerLine: value })}
-                options={[2, 3, 4, 5, 6].map((n) => ({ value: n, label: String(n) }))}
-              />
-            </Field>
+            {settings.view !== "flow" ? (
+              <Field
+                label={settings.view === "scroll" ? "Words per line" : "Words on screen"}
+                hint={`${settings.view === "scroll" ? settings.scrollWords : settings.wordsPerLine} words`}
+              >
+                <Segmented
+                  ariaLabel={settings.view === "scroll" ? "Words per line" : "Words on screen"}
+                  value={settings.view === "scroll" ? settings.scrollWords : settings.wordsPerLine}
+                  onChange={(value) =>
+                    patchSettings(
+                      settings.view === "scroll"
+                        ? { scrollWords: value }
+                        : { wordsPerLine: value },
+                    )
+                  }
+                  options={[2, 3, 4, 5, 6].map((n) => ({ value: n, label: String(n) }))}
+                />
+              </Field>
+            ) : null}
 
             <Field label="View">
               <Segmented
@@ -253,8 +273,9 @@ export default function WordplayClient() {
                 value={settings.view}
                 onChange={(value: PromptView) => patchSettings({ view: value })}
                 options={[
-                  { value: "focus", label: "Focus window" },
-                  { value: "flow", label: "Full sentence" },
+                  { value: "focus", label: "Focus" },
+                  { value: "scroll", label: "Scroll" },
+                  { value: "flow", label: "Sentence" },
                 ]}
               />
             </Field>
@@ -268,6 +289,24 @@ export default function WordplayClient() {
                   options={[
                     { value: "line", label: "One line" },
                     { value: "stack", label: "Stacked" },
+                  ]}
+                />
+              </Field>
+            ) : null}
+
+            {settings.view === "scroll" ||
+            (settings.view === "focus" && settings.layout === "line") ? (
+              <Field
+                label="Highlight"
+                hint={settings.shade === "line" ? "whole line" : "one word"}
+              >
+                <Segmented
+                  ariaLabel="Highlight"
+                  value={settings.shade}
+                  onChange={(value: PromptShade) => patchSettings({ shade: value })}
+                  options={[
+                    { value: "word", label: "Word" },
+                    { value: "line", label: "Whole line" },
                   ]}
                 />
               </Field>
@@ -290,12 +329,12 @@ export default function WordplayClient() {
               <div className="grid grid-cols-3 gap-2">
                 {(Object.keys(PROMPT_THEMES) as PromptThemeName[]).map((name) => {
                   const option = PROMPT_THEMES[name];
-                  const active = settings.theme === name;
+                  const active = settings.theme === name && !settings.bg;
                   return (
                     <button
                       key={name}
                       type="button"
-                      onClick={() => patchSettings({ theme: name })}
+                      onClick={() => patchSettings({ theme: name, bg: "", fg: "" })}
                       aria-pressed={active}
                       className={`flex flex-col gap-2 rounded-xl border p-2 text-[11px] font-bold transition ${
                         active
@@ -309,6 +348,28 @@ export default function WordplayClient() {
                   );
                 })}
               </div>
+            </Field>
+
+            <Field
+              label="Background"
+              hint={settings.bg ? settings.bg.toUpperCase() : "theme"}
+            >
+              <ColorPicker
+                theme={theme}
+                value={settings.bg}
+                label="Background"
+                onChange={(bg) => patchSettings({ bg })}
+              />
+            </Field>
+
+            <Field label="Text colour" hint={settings.fg ? settings.fg.toUpperCase() : "theme"}>
+              <ColorPicker
+                theme={theme}
+                value={settings.fg}
+                presets={TEXT_PRESETS}
+                label="Text colour"
+                onChange={(fg) => patchSettings({ fg })}
+              />
             </Field>
 
             <div className="space-y-3 border-t border-line pt-4">
@@ -349,19 +410,81 @@ export default function WordplayClient() {
             </div>
           </section>
 
-          <section className={`overflow-hidden rounded-3xl border border-line p-5 ${theme.stage} ${theme.text}`}>
+          <section
+            className={`overflow-hidden rounded-3xl border border-line p-5 ${theme.stage} ${theme.text}`}
+            style={
+              settings.bg || settings.fg
+                ? {
+                    backgroundColor: settings.bg || undefined,
+                    color: settings.fg || undefined,
+                  }
+                : undefined
+            }
+          >
             <div className="flex items-center justify-between">
               <p className={`text-[10px] font-bold uppercase tracking-[0.18em] ${theme.muted}`}>
                 Preview
               </p>
               <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${theme.chip}`}>
-                {settings.view === "focus" ? `${settings.wordsPerLine}-word` : "sentence"}
+                {settings.view === "focus"
+                  ? `${settings.wordsPerLine}-word`
+                  : settings.view === "scroll"
+                    ? `${settings.scrollWords}-word lines`
+                    : "sentence"}
               </span>
             </div>
 
             <div className="mt-5 min-h-[72px]">
               {wordCount === 0 ? (
                 <p className={`text-sm ${theme.muted}`}>Paste a script to see the prompter.</p>
+              ) : settings.view === "scroll" ? (
+                <div className="mx-auto max-w-sm space-y-1.5 text-center">
+                  {previewLines.map((line, lineIndex) => {
+                    const lineIsActive = lineIndex === 0;
+                    const shadeLine = lineIsActive && settings.shade === "line";
+                    return (
+                      <div
+                        key={line.start}
+                        className={`flex items-baseline justify-center gap-x-2 whitespace-nowrap rounded ${
+                          shadeLine ? `${theme.current} px-2 py-0.5` : ""
+                        }`}
+                        style={{
+                          fontSize: "clamp(0.9rem, 3vw, 18px)",
+                          opacity: lineIsActive
+                            ? 1
+                            : Math.max(0.28, 0.7 - lineIndex * 0.25),
+                        }}
+                      >
+                        {line.words.map((word, position) => {
+                          const active = lineIsActive && position === 0;
+                          return (
+                            <span
+                              key={`${line.start}-${position}`}
+                              className={
+                                !shadeLine && active
+                                  ? `${theme.current} rounded px-1.5 py-0.5`
+                                  : ""
+                              }
+                              style={{
+                                opacity: shadeLine
+                                  ? active
+                                    ? 1
+                                    : 0.72
+                                  : active
+                                    ? 1
+                                    : position === 0
+                                      ? 0.75
+                                      : 0.6,
+                              }}
+                            >
+                              {word.text}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
+                </div>
               ) : settings.view === "flow" ? (
                 <div
                   className="flex flex-wrap items-baseline justify-center gap-x-2 gap-y-2 text-center"
@@ -379,12 +502,16 @@ export default function WordplayClient() {
                 </div>
               ) : settings.layout === "stack" ? (
                 <div className="text-center">
-                  <span
-                    className={`inline-block rounded-xl px-3 py-1 ${theme.current}`}
-                    style={{ fontSize: "clamp(1.4rem, 5vw, 30px)" }}
+                  <div
+                    className={`flex w-full items-center justify-center border-y-2 px-2 py-1 ${theme.current} ${theme.currentBorder}`}
                   >
-                    {script.words[0]?.text}
-                  </span>
+                    <span
+                      className="max-w-full break-words"
+                      style={{ fontSize: "clamp(1.4rem, 5vw, 30px)" }}
+                    >
+                      {script.words[0]?.text}
+                    </span>
+                  </div>
                   <div
                     className="mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1"
                     style={{ fontSize: "clamp(0.8rem, 2.6vw, 16px)" }}
@@ -398,14 +525,31 @@ export default function WordplayClient() {
                 </div>
               ) : (
                 <div
-                  className="flex flex-wrap items-baseline justify-center gap-x-2 gap-y-2 text-center"
+                  className={`flex flex-wrap items-baseline justify-center gap-x-2 gap-y-2 text-center ${
+                    settings.shade === "line"
+                      ? `${theme.current} mx-auto w-fit max-w-full rounded-lg px-2 py-1`
+                      : ""
+                  }`}
                   style={{ fontSize: "clamp(1rem, 3.2vw, 24px)" }}
                 >
                   {script.words.slice(0, settings.wordsPerLine).map((word, index) => (
                     <span
                       key={index}
-                      style={{ opacity: index === 0 ? 1 : Math.max(0.22, 0.8 - index * 0.2) }}
-                      className={index === 0 ? `${theme.current} rounded px-1.5 py-0.5` : ""}
+                      style={{
+                        opacity:
+                          settings.shade === "line"
+                            ? index === 0
+                              ? 1
+                              : 0.72
+                            : index === 0
+                              ? 1
+                              : Math.max(0.22, 0.8 - index * 0.2),
+                      }}
+                      className={
+                        settings.shade === "word" && index === 0
+                          ? `${theme.current} rounded px-1.5 py-0.5`
+                          : ""
+                      }
                     >
                       {word.text}
                     </span>

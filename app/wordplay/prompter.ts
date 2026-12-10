@@ -26,16 +26,25 @@ export type PromptScript = {
 
 export type PromptThemeName = "studio" | "paper" | "contrast";
 export type PromptLayout = "line" | "stack";
-export type PromptView = "focus" | "flow";
+export type PromptView = "focus" | "scroll" | "flow";
+/** Shade only the word being spoken, or the whole line it belongs to. */
+export type PromptShade = "word" | "line";
 
 export type PrompterSettings = {
   wpm: number;
   /** Words visible in the focus window (current word + what follows). */
   wordsPerLine: number;
+  /** Words per line in the scrolling view. */
+  scrollWords: number;
   fontSize: number;
   layout: PromptLayout;
   view: PromptView;
+  shade: PromptShade;
   theme: PromptThemeName;
+  /** Custom stage background (hex). Empty = use the theme's own backdrop. */
+  bg: string;
+  /** Custom word colour (hex). Empty = use the theme's own text colour. */
+  fg: string;
   mirrorH: boolean;
   mirrorV: boolean;
   countdown: number;
@@ -45,15 +54,36 @@ export type PrompterSettings = {
 export const DEFAULT_SETTINGS: PrompterSettings = {
   wpm: 135,
   wordsPerLine: 4,
+  scrollWords: 3,
   fontSize: 64,
   layout: "line",
   view: "focus",
+  shade: "word",
   theme: "studio",
+  bg: "",
+  fg: "",
   mirrorH: false,
   mirrorV: false,
   countdown: 3,
   showTimer: true,
 };
+
+export const BG_PRESETS = [
+  { name: "Studio green", value: "#05100b" },
+  { name: "Forest", value: "#0b2a1c" },
+  { name: "Midnight", value: "#0b1220" },
+  { name: "Charcoal", value: "#111827" },
+  { name: "Paper", value: "#f4f6f2" },
+  { name: "White", value: "#ffffff" },
+] as const;
+
+export const TEXT_PRESETS = [
+  { name: "White", value: "#ffffff" },
+  { name: "Cream", value: "#f3efe3" },
+  { name: "Ink", value: "#0f1f17" },
+  { name: "Volt", value: "#9dfbc4" },
+  { name: "Sand", value: "#f5d99b" },
+] as const;
 
 export const SCRIPT_KEY = "evplse:wordplay:script:v1";
 export const SETTINGS_KEY = "evplse:wordplay:settings:v1";
@@ -127,8 +157,20 @@ export function totalDurationMs(script: PromptScript, wpm: number) {
   return (script.totalUnits * 60000) / clampWpm(wpm);
 }
 
-/** Words of the sentence that contains `index`, capped so flow view stays readable. */
-export function sentenceRange(words: PromptWord[], index: number): [number, number] {
+/**
+ * Split the script into fixed-width lines for the scrolling view.
+ * Line breaks ignore sentences on purpose: the eye tracks a steady rhythm.
+ */
+export function chunkLines(words: PromptWord[], size: number) {
+  const width = Math.max(2, Math.min(6, Math.round(size)));
+  const lines: Array<{ start: number; words: PromptWord[] }> = [];
+  for (let i = 0; i < words.length; i += width) {
+    lines.push({ start: i, words: words.slice(i, i + width) });
+  }
+  return lines;
+}
+
+/** Words of the sentence that contains `index`, capped so flow view stays readable. */export function sentenceRange(words: PromptWord[], index: number): [number, number] {
   if (!words.length) return [0, 0];
 
   const i = Math.min(Math.max(index, 0), words.length - 1);
@@ -184,15 +226,21 @@ export function parseSettings(raw: string | null): PrompterSettings {
       wordsPerLine: Math.round(
         pickNumber(data.wordsPerLine, DEFAULT_SETTINGS.wordsPerLine, 2, 6),
       ),
+      scrollWords: Math.round(
+        pickNumber(data.scrollWords, DEFAULT_SETTINGS.scrollWords, 2, 6),
+      ),
       fontSize: Math.round(pickNumber(data.fontSize, DEFAULT_SETTINGS.fontSize, 32, 120)),
       layout: data.layout === "stack" ? "stack" : "line",
-      view: data.view === "flow" ? "flow" : "focus",
+      view: data.view === "scroll" || data.view === "flow" ? data.view : "focus",
+      shade: data.shade === "line" ? "line" : "word",
       theme:
         data.theme === "paper" || data.theme === "contrast" ? data.theme : "studio",
       mirrorH: Boolean(data.mirrorH),
       mirrorV: Boolean(data.mirrorV),
       countdown: Math.round(pickNumber(data.countdown, DEFAULT_SETTINGS.countdown, 0, 5)),
       showTimer: data.showTimer !== false,
+      bg: typeof data.bg === "string" && /^#[0-9a-f]{6}$/i.test(data.bg) ? data.bg : "",
+      fg: typeof data.fg === "string" && /^#[0-9a-f]{6}$/i.test(data.fg) ? data.fg : "",
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -224,6 +272,8 @@ export const PROMPT_THEMES = {
     stage: "bg-[#05100b]",
     text: "text-[#e9f7ef]",
     current: "bg-volt text-[#052015]",
+    currentText: "text-[#052015]",
+    currentBorder: "border-[#052015]/20",
     accent: "text-volt",
     rail: "bg-volt/70",
     track: "bg-white/15",
@@ -245,6 +295,8 @@ export const PROMPT_THEMES = {
     stage: "bg-paper",
     text: "text-ink",
     current: "bg-brand text-white",
+    currentText: "text-white",
+    currentBorder: "border-brand/70",
     accent: "text-brand",
     rail: "bg-brand/50",
     track: "bg-ink/10",
@@ -266,6 +318,8 @@ export const PROMPT_THEMES = {
     stage: "bg-black",
     text: "text-white",
     current: "bg-[#ffe04d] text-black",
+    currentText: "text-black",
+    currentBorder: "border-[#ffe04d]/80",
     accent: "text-[#ffe04d]",
     rail: "bg-[#ffe04d]/70",
     track: "bg-white/20",
@@ -282,6 +336,32 @@ export const PROMPT_THEMES = {
     scrim: "bg-black/70",
   },
 } as const;
+
+export type PromptTheme = (typeof PROMPT_THEMES)[PromptThemeName];
+
+/**
+ * Backgrounds can be overridden with any hex colour. When they are, the UI
+ * switches to the light or dark token set that stays readable on it.
+ */
+export function isLightColor(hex: string) {
+  const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!match) return false;
+  const value = Number.parseInt(match[1], 16);
+  const channel = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance =
+    0.2126 * channel((value >> 16) & 255) +
+    0.7152 * channel((value >> 8) & 255) +
+    0.0722 * channel(value & 255);
+  return luminance > 0.42;
+}
+
+export function resolveTheme(settings: PrompterSettings): PromptTheme {
+  if (!settings.bg) return PROMPT_THEMES[settings.theme];
+  return isLightColor(settings.bg) ? PROMPT_THEMES.paper : PROMPT_THEMES.studio;
+}
 
 export const SAMPLE_SCRIPT = `Welcome back to EVPLSE. Today we are taking the new long-range electric SUV out of the showroom and onto real Indian roads.
 

@@ -22,16 +22,20 @@ import {
 } from "lucide-react";
 import {
   PROMPT_THEMES,
+  TEXT_PRESETS,
+  chunkLines,
   clampWpm,
   formatClock,
+  resolveTheme,
   sentenceRange,
   wordDurationMs,
   type PromptScript,
-  type PromptThemeName,
   type PrompterSettings,
+  type PromptThemeName,
 } from "./prompter";
+import ColorPicker from "./ColorPicker";
 
-type ThemeTokens = (typeof PROMPT_THEMES)[PromptThemeName];
+type ThemeTokens = ReturnType<typeof resolveTheme>;
 
 type PrompterStageProps = {
   script: PromptScript;
@@ -56,9 +60,52 @@ export default function PrompterStage({
   const [showSettings, setShowSettings] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [stageWidth, setStageWidth] = useState(0);
 
-  const theme = PROMPT_THEMES[settings.theme];
+  useEffect(() => {
+    const element = stageRef.current;
+    if (!element) return;
+    const measure = () => setStageWidth(element.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const theme = resolveTheme(settings);
+  const stageStyle =
+    settings.bg || settings.fg
+      ? {
+          backgroundColor: settings.bg || undefined,
+          color: settings.fg || undefined,
+        }
+      : undefined;
   const total = script.words.length;
+  const lines = useMemo(
+    () => chunkLines(script.words, settings.scrollWords),
+    [script.words, settings.scrollWords],
+  );
+  const lineWidth = Math.max(2, Math.min(6, Math.round(settings.scrollWords)));
+
+  // Longest rendered line, so the scrolling view can shrink type instead of
+  // letting words run past the edge of the stage.
+  const scrollChars = useMemo(() => {
+    let widest = 1;
+    for (const line of lines) {
+      const chars =
+        line.words.reduce((count, word) => count + word.text.length, 0) +
+        Math.max(0, line.words.length - 1);
+      if (chars > widest) widest = chars;
+    }
+    return widest;
+  }, [lines]);
+
+  const scrollLinePx = useMemo(() => {
+    const heightCap = settings.fontSize * 1.62;
+    const available = stageWidth - 88;
+    const widthCap = stageWidth ? available / Math.max(1, scrollChars * 0.31) : heightCap;
+    return Math.round(Math.max(24, Math.min(heightCap, widthCap)));
+  }, [scrollChars, settings.fontSize, stageWidth]);
 
   const restart = useCallback(() => {
     setIndex(0);
@@ -104,7 +151,7 @@ export default function PrompterStage({
 
   const cycleTheme = useCallback(() => {
     const position = THEME_ORDER.indexOf(settings.theme);
-    onSettings({ theme: THEME_ORDER[(position + 1) % THEME_ORDER.length] });
+    onSettings({ theme: THEME_ORDER[(position + 1) % THEME_ORDER.length], bg: "", fg: "" });
   }, [onSettings, settings.theme]);
 
   // Keep the page behind the stage still.
@@ -272,6 +319,7 @@ export default function PrompterStage({
 
   const safeIndex = Math.min(index, Math.max(0, total - 1));
   const current = script.words[safeIndex];
+  const activeLine = Math.floor(safeIndex / lineWidth);
   const focusWords = script.words.slice(safeIndex, safeIndex + Math.min(settings.wordsPerLine, 6));
   const [flowStart, flowEnd] = sentenceRange(script.words, safeIndex);
   const flowWords = script.words.slice(flowStart, flowEnd);
@@ -295,7 +343,10 @@ export default function PrompterStage({
 
   if (total === 0) {
     return (
-      <div className={`fixed inset-0 z-[500] grid place-items-center px-6 ${theme.stage} ${theme.text}`}>
+      <div
+        className={`fixed inset-0 z-[500] grid place-items-center px-6 ${theme.stage} ${theme.text}`}
+        style={stageStyle}
+      >
         <div className="text-center">
           <p className="text-lg font-bold">Nothing to prompt yet.</p>
           <p className={`mt-2 text-sm ${theme.muted}`}>Go back and paste a script first.</p>
@@ -316,6 +367,7 @@ export default function PrompterStage({
       ref={stageRef}
       aria-label="Teleprompter"
       className={`fixed inset-0 z-[500] flex flex-col overflow-hidden ${theme.stage} ${theme.text}`}
+      style={stageStyle}
     >
       <div className={`absolute inset-x-0 top-0 h-1 ${theme.track}`}>
         <div
@@ -357,7 +409,15 @@ export default function PrompterStage({
             className={`pointer-events-none absolute inset-x-6 top-1/2 h-px -translate-y-1/2 ${theme.rail} opacity-20`}
           />
         ) : null}
-        <div className="relative w-full max-w-5xl" style={mirrorStyle}>
+        <div
+          className={`relative w-full ${
+            settings.view === "scroll" ||
+            (settings.view === "focus" && settings.layout === "stack")
+              ? "max-w-none"
+              : "max-w-5xl"
+          }`}
+          style={mirrorStyle}
+        >
           {settings.view === "flow" ? (
             <div
               className="flex flex-wrap items-baseline justify-center gap-x-[0.3em] gap-y-3 text-center"
@@ -384,18 +444,106 @@ export default function PrompterStage({
                 );
               })}
             </div>
-          ) : settings.layout === "stack" ? (
-            <div className="flex flex-col items-center text-center">
-              <span
-                key={safeIndex}
-                className={`inline-block max-w-full break-words rounded-2xl px-4 py-1 ${theme.current}`}
+          ) : settings.view === "scroll" ? (
+            <div
+              className="relative w-full overflow-hidden"
+              style={{
+                height: "min(calc(var(--line) * 5.4), 62vh)",
+                ["--line" as string]: `${scrollLinePx}px`,
+                maskImage:
+                  "linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%)",
+                WebkitMaskImage:
+                  "linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%)",
+              }}
+            >
+              {settings.shade === "line" ? (
+                <div
+                  aria-hidden
+                  className={`pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 border-y-2 ${theme.current} ${theme.currentBorder}`}
+                  style={{
+                    height: "calc(var(--line) * 0.9)",
+                  }}
+                />
+              ) : null}
+              <div
+                className="absolute inset-x-0 top-1/2"
                 style={{
-                  fontSize: `clamp(1.7rem, ${Math.round(settings.fontSize * 1.1)}px, 12vw)`,
-                  lineHeight: 1.1,
+                  transform: `translateY(calc(var(--line) * -${activeLine + 0.5}))`,
+                  transition: "transform 280ms cubic-bezier(0.22, 0.61, 0.36, 1)",
                 }}
               >
-                {current?.text}
-              </span>
+                {lines.map((line, lineIndex) => {
+                  const distance = Math.abs(lineIndex - activeLine);
+                  const lineIsActive = lineIndex === activeLine;
+                  const shadeLine = lineIsActive && settings.shade === "line";
+                  return (
+                    <div
+                      key={line.start}
+                      className="flex items-center justify-center px-2"
+                      style={{
+                        height: "var(--line)",
+                        opacity: shadeLine
+                          ? 1
+                          : lineIsActive
+                            ? 1
+                            : Math.max(0.16, 0.6 - distance * 0.11),
+                      }}
+                    >
+                      <div
+                        className="flex items-baseline gap-[0.3em] whitespace-nowrap"
+                        style={{ fontSize: "calc(var(--line) * 0.56)", lineHeight: 1 }}
+                      >
+                        {line.words.map((word, position) => {
+                          const absolute = line.start + position;
+                          const active = absolute === safeIndex;
+                          const passed = absolute < safeIndex;
+                          return (
+                            <span
+                              key={absolute}
+                              aria-current={active ? "true" : undefined}
+                              className={
+                                shadeLine
+                                  ? theme.currentText
+                                  : active
+                                    ? `${theme.current} rounded-[0.2em] px-[0.18em]`
+                                    : ""
+                              }
+                              style={{
+                                opacity: shadeLine
+                                  ? 1
+                                  : active
+                                    ? 1
+                                    : passed
+                                      ? 0.55
+                                      : 0.9,
+                              }}
+                            >
+                              {word.text}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : settings.layout === "stack" ? (
+            <div className="flex w-full flex-col items-center text-center">
+              <div
+                className={`flex w-full items-center justify-center border-y-2 px-3 py-[0.08em] ${theme.current} ${theme.currentBorder}`}
+              >
+                <span
+                  key={safeIndex}
+                  className="max-w-full break-words"
+                  style={{
+                    fontSize: `clamp(1.7rem, ${Math.round(settings.fontSize * 1.1)}px, 12vw)`,
+                    lineHeight: 1.1,
+                  }}
+                >
+                  {current?.text}
+                </span>
+              </div>
               <div
                 className="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-2"
                 style={{ fontSize: `clamp(1rem, ${Math.round(settings.fontSize * 0.55)}px, 5.2vw)` }}
@@ -413,7 +561,11 @@ export default function PrompterStage({
             </div>
           ) : (
             <div
-              className="flex flex-wrap items-center justify-center gap-x-[0.34em] gap-y-2 text-center"
+              className={`flex flex-wrap items-center justify-center gap-x-[0.34em] gap-y-2 text-center ${
+                settings.shade === "line"
+                  ? `${theme.current} mx-auto w-fit max-w-full rounded-[0.3em] px-[0.26em] py-[0.06em]`
+                  : ""
+              }`}
               style={{
                 fontSize: `clamp(1.45rem, ${settings.fontSize}px, 8.5vw)`,
                 lineHeight: 1.08,
@@ -424,12 +576,19 @@ export default function PrompterStage({
                   key={position}
                   aria-current={position === 0 ? "true" : undefined}
                   className={`inline-block transition-opacity duration-150 ${
-                    position === 0
+                    settings.shade === "word" && position === 0
                       ? `${theme.current} rounded-[0.22em] px-[0.2em] py-[0.04em]`
                       : ""
                   }`}
                   style={{
-                    opacity: position === 0 ? 1 : Math.max(0.2, 0.85 - position * 0.22),
+                    opacity:
+                      settings.shade === "line"
+                        ? position === 0
+                          ? 1
+                          : 0.72
+                        : position === 0
+                          ? 1
+                          : Math.max(0.2, 0.85 - position * 0.22),
                   }}
                 >
                   {word.text}
@@ -468,20 +627,22 @@ export default function PrompterStage({
         <IconButton label="Forward 5 words" theme={theme} onClick={() => nudge(5)}>
           <SkipForward size={17} />
         </IconButton>
-        <IconButton
-          label="Layout"
-          theme={theme}
-          onClick={() =>
-            onSettings(
-              settings.layout === "line"
-                ? { layout: "stack" }
-                : { layout: "line" },
-            )
-          }
-          active={settings.layout === "stack"}
-        >
-          {settings.layout === "stack" ? <Rows3 size={17} /> : <Rows2 size={17} />}
-        </IconButton>
+        {settings.view === "focus" ? (
+          <IconButton
+            label="Layout"
+            theme={theme}
+            onClick={() =>
+              onSettings(
+                settings.layout === "line"
+                  ? { layout: "stack" }
+                  : { layout: "line" },
+              )
+            }
+            active={settings.layout === "stack"}
+          >
+            {settings.layout === "stack" ? <Rows3 size={17} /> : <Rows2 size={17} />}
+          </IconButton>
+        ) : null}
         <IconButton
           label="Mirror text (M)"
           theme={theme}
@@ -547,18 +708,28 @@ export default function PrompterStage({
               />
             </label>
 
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em]">Words on screen</p>
-              <div className="mt-2">
-                <MiniSegmented
-                  theme={theme}
-                  ariaLabel="Words on screen"
-                  value={settings.wordsPerLine}
-                  onChange={(value) => onSettings({ wordsPerLine: value })}
-                  options={[2, 3, 4, 5, 6].map((n) => ({ value: n, label: String(n) }))}
-                />
+            {settings.view !== "flow" ? (
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em]">
+                  {settings.view === "scroll" ? "Words per line" : "Words on screen"}
+                </p>
+                <div className="mt-2">
+                  <MiniSegmented
+                    theme={theme}
+                    ariaLabel={settings.view === "scroll" ? "Words per line" : "Words on screen"}
+                    value={settings.view === "scroll" ? settings.scrollWords : settings.wordsPerLine}
+                    onChange={(value) =>
+                      onSettings(
+                        settings.view === "scroll"
+                          ? { scrollWords: value }
+                          : { wordsPerLine: value },
+                      )
+                    }
+                    options={[2, 3, 4, 5, 6].map((n) => ({ value: n, label: String(n) }))}
+                  />
+                </div>
               </div>
-            </div>
+            ) : null}
 
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[0.14em]">View</p>
@@ -568,44 +739,70 @@ export default function PrompterStage({
                   ariaLabel="View"
                   value={settings.view}
                   onChange={(value) =>
-                    onSettings({ view: value === "flow" ? "flow" : "focus" })
+                    onSettings({
+                      view: value === "flow" ? "flow" : value === "scroll" ? "scroll" : "focus",
+                    })
                   }
                   options={[
                     { value: "focus", label: "Focus" },
-                    { value: "flow", label: "Sentence" },
+                    { value: "scroll", label: "Scroll" },
+                    { value: "flow", label: "Line" },
                   ]}
                 />
               </div>
             </div>
 
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em]">Arrangement</p>
-              <div className="mt-2">
-                <MiniSegmented
-                  theme={theme}
-                  ariaLabel="Arrangement"
-                  value={settings.layout}
-                  onChange={(value) =>
-                    onSettings({ layout: value === "stack" ? "stack" : "line" })
-                  }
-                  options={[
-                    { value: "line", label: "One line" },
-                    { value: "stack", label: "Stacked" },
-                  ]}
-                />
+            {settings.view === "focus" ? (
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em]">Arrangement</p>
+                <div className="mt-2">
+                  <MiniSegmented
+                    theme={theme}
+                    ariaLabel="Arrangement"
+                    value={settings.layout}
+                    onChange={(value) =>
+                      onSettings({ layout: value === "stack" ? "stack" : "line" })
+                    }
+                    options={[
+                      { value: "line", label: "One line" },
+                      { value: "stack", label: "Stacked" },
+                    ]}
+                  />
+                </div>
               </div>
-            </div>
+            ) : null}
+
+            {settings.view === "scroll" ||
+            (settings.view === "focus" && settings.layout === "line") ? (
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em]">Highlight</p>
+                <div className="mt-2">
+                  <MiniSegmented
+                    theme={theme}
+                    ariaLabel="Highlight"
+                    value={settings.shade}
+                    onChange={(value) =>
+                      onSettings({ shade: value === "line" ? "line" : "word" })
+                    }
+                    options={[
+                      { value: "word", label: "Word" },
+                      { value: "line", label: "Line" },
+                    ]}
+                  />
+                </div>
+              </div>
+            ) : null}
 
             <div className="sm:col-span-2">
               <p className="text-[11px] font-bold uppercase tracking-[0.14em]">Theme</p>
               <div className="mt-2 grid grid-cols-3 gap-2">
                 {THEME_ORDER.map((name) => {
-                  const active = settings.theme === name;
+                  const active = settings.theme === name && !settings.bg;
                   return (
                     <button
                       key={name}
                       type="button"
-                      onClick={() => onSettings({ theme: name })}
+                      onClick={() => onSettings({ theme: name, bg: "", fg: "" })}
                       aria-pressed={active}
                       className={`rounded-xl border px-2 py-1.5 text-[11px] font-bold transition ${
                         active ? theme.buttonActive : theme.button
@@ -615,6 +812,31 @@ export default function PrompterStage({
                     </button>
                   );
                 })}
+              </div>
+            </div>
+
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em]">Background</p>
+              <div className="mt-2">
+                <ColorPicker
+                  theme={theme}
+                  value={settings.bg}
+                  label="Background"
+                  onChange={(bg) => onSettings({ bg })}
+                />
+              </div>
+            </div>
+
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em]">Text colour</p>
+              <div className="mt-2">
+                <ColorPicker
+                  theme={theme}
+                  value={settings.fg}
+                  presets={TEXT_PRESETS}
+                  label="Text colour"
+                  onChange={(fg) => onSettings({ fg })}
+                />
               </div>
             </div>
 

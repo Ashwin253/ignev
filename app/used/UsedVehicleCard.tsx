@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ShieldCheck, MapPin, Gauge, BatteryCharging, Zap, RotateCw, Calendar, Sparkles, Car } from "lucide-react";
+import { ShieldCheck, MapPin, Gauge, BatteryCharging, Zap, RotateCw, Calendar, Sparkles, ArrowUpRight } from "lucide-react";
 import type { UsedVehicle } from "../lib/used-vehicles";
 import { formatUsedVehiclePrice } from "../lib/used-vehicles";
 import ListingActionButtons from "../components/ListingActionButtons";
@@ -187,25 +187,24 @@ export default function UsedVehicleCard({ vehicle }: UsedVehicleCardProps) {
             </div>
           </div>
 
-        {/* Action Buttons (Test Drive / Enquire) */}
+        {/* Action Buttons (Enquire / View Details) */}
         <div className="grid grid-cols-2 gap-2 border-t border-slate-100 bg-slate-50/50 p-3">
           <button
             type="button"
-            onClick={(e) => openAction("test_drive", e)}
+            onClick={(e) => openAction("enquire", e)}
             className="flex items-center justify-center gap-1 rounded-xl bg-emerald-700 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-800 active:scale-98"
           >
-            <Car size={13} />
-            <span>Test Drive / Visit</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={(e) => openAction("enquire", e)}
-            className="flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100 active:scale-98"
-          >
-            <Sparkles size={13} className="text-emerald-700" />
+            <Sparkles size={13} />
             <span>Enquire</span>
           </button>
+
+          <Link
+            href={`/used/${vehicle.slug}`}
+            className="flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100 active:scale-98"
+          >
+            <span>View Details</span>
+            <ArrowUpRight size={13} />
+          </Link>
         </div>
       </div>
 

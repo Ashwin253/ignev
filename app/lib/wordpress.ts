@@ -167,7 +167,10 @@ export function formatPricing(prices: string[]): string {
   
   const min = Math.min(...starts);
   const max = Math.max(...starts);
-  const fmt = (v: number) => v % 1 === 0 ? String(v) : v.toFixed(2).replace(/\.?0+$/, "");
+  const fmt = (v: number) => {
+    const r = Math.round((v + Number.EPSILON) * 100) / 100;
+    return Math.abs(r - Math.round(r)) < 0.001 ? String(Math.round(r)) : r.toFixed(2).replace(/\.?0+$/, "");
+  };
   
   if (min === max) {
     if (min >= 100) return `₹${fmt(min / 100)}Cr`;

@@ -1168,6 +1168,7 @@ export default function EcosystemSection({
                 >
                   View All
                 </Link>
+                {/* Temporarily hidden: Ask Plse
                 <button
                   type="button"
                   onClick={() => window.dispatchEvent(new CustomEvent("open-ai-chat"))}
@@ -1175,6 +1176,7 @@ export default function EcosystemSection({
                 >
                   <Sparkles className="w-3.5 h-3.5" /> Ask Plse
                 </button>
+                */}
               </div>
             </div>
           </div>
@@ -1482,7 +1484,7 @@ export default function EcosystemSection({
                 transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
                 className="flex flex-col items-center justify-center text-center"
               >
-                {/* Mobile Segmented Options: Explore : View All : Ask Plse */}
+                {/* Mobile Segmented Options: Explore : View All (Ask Plse temporarily hidden) */}
                 <div className="sm:hidden flex items-center justify-between gap-1 p-1.5 rounded-full bg-white/95 dark:bg-[#092218]/95 backdrop-blur-2xl border-2 border-[#1F7A4D]/40 dark:border-emerald-500/50 shadow-xl shadow-emerald-950/15 max-w-sm w-full mx-auto">
                   {/* Option 1: Explore (Reveals 4 Tabs & listings) */}
                   <button
@@ -1507,9 +1509,9 @@ export default function EcosystemSection({
                     View All
                   </Link>
 
+                  {/* Temporarily hidden: Ask Plse
                   <div className="w-px h-5 bg-[#bfe3e1]/70 dark:bg-emerald-800/50 shrink-0" />
 
-                  {/* Option 3: Ask Plse (Opens AI Chat popup) */}
                   <button
                     type="button"
                     onClick={() => window.dispatchEvent(new CustomEvent("open-ai-chat"))}
@@ -1518,6 +1520,7 @@ export default function EcosystemSection({
                     <Sparkles className="w-3.5 h-3.5 shrink-0" />
                     <span className="whitespace-nowrap">Ask Plse</span>
                   </button>
+                  */}
                 </div>
 
                 {/* Desktop Explore Listing Button */}

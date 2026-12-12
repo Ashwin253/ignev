@@ -149,6 +149,7 @@ export default function CatalogBrowser({
   const [brand, setBrand] = useState(searchParams.get("brand") ?? "all");
   const [price, setPrice] = useState(searchParams.get("price") ?? "all");
   const [usage, setUsage] = useState(searchParams.get("usage") ?? "all");
+  const [bodyType, setBodyType] = useState(searchParams.get("body") ?? "all");
   const [availability, setAvailability] = useState<"all" | "launched" | "upcoming">(
     searchParams.get("upcoming") === "true" ? "upcoming" : searchParams.get("avail") === "true" ? "launched" : "all",
   );
@@ -187,6 +188,7 @@ export default function CatalogBrowser({
     setBrand(searchParams.get("brand") ?? "all");
     setPrice(searchParams.get("price") ?? "all");
     setUsage(searchParams.get("usage") ?? "all");
+    setBodyType(searchParams.get("body") ?? "all");
     setAvailability(searchParams.get("upcoming") === "true" ? "upcoming" : searchParams.get("avail") === "true" ? "launched" : "all");
     setBaasOnly(searchParams.get("baas") === "true");
     setSort((searchParams.get("sort") as SortKey) || defaultSort);
@@ -258,6 +260,21 @@ export default function CatalogBrowser({
       if (brand !== "all" && it.brand.toLowerCase() !== brand.toLowerCase()) return false;
       if (!matchesPrice(it, price)) return false;
       if (usage !== "all" && it.usageType !== usage) return false;
+      if (bodyType !== "all") {
+        const bt = String((it as any).body_type || (it as any).bodyType || "").toLowerCase();
+        const name = `${it.brand} ${it.name} ${(it as any).model || ""}`.toLowerCase();
+        const fuel = String((it as any).fuel_type || (it as any).fuelType || "").toLowerCase();
+        const want = bodyType.toLowerCase();
+        if (want === "luxury") {
+          const isLuxury = bt.includes("luxury") || name.includes("luxury") || (priceLowLakh(it) >= 50);
+          if (!isLuxury) return false;
+        } else if (want === "hybrid") {
+          const isHybrid = bt.includes("hybrid") || fuel.includes("hybrid") || name.includes("hybrid");
+          if (!isHybrid) return false;
+        } else {
+          if (!bt.includes(want)) return false;
+        }
+      }
       if (baasOnly && !it.baas) return false;
 
       if (forceUpcoming) return !!it.upcoming;
@@ -280,10 +297,10 @@ export default function CatalogBrowser({
       default:
         return sortVehiclesByBrandRank(matched, category, ranks);
     }
-  }, [allItems, query, category, brand, price, usage, baasOnly, availability, sort, forceUpcoming, forceLaunched, forceNewLaunches, ranks]);
+  }, [allItems, query, category, brand, price, usage, bodyType, baasOnly, availability, sort, forceUpcoming, forceLaunched, forceNewLaunches, ranks]);
 
   /* Reset paging when filters change */
-  const filterKey = [query, category, brand, price, usage, baasOnly, availability, sort].join("|");
+  const filterKey = [query, category, brand, price, usage, bodyType, baasOnly, availability, sort].join("|");
   useEffect(() => setVisible(8), [filterKey]);
 
   /* Infinite scroll — lazyload 8 items at a time */
@@ -301,6 +318,7 @@ export default function CatalogBrowser({
   if (brand !== "all") chips.push({ label: brand, clear: () => (setBrand("all"), update({ brand: null })) });
   if (price !== "all") chips.push({ label: priceOptions.find((p) => p.value === price)?.label ?? price, clear: () => (setPrice("all"), update({ price: null })) });
   if (usage !== "all") chips.push({ label: usage, clear: () => (setUsage("all"), update({ usage: null })) });
+  if (bodyType !== "all") chips.push({ label: bodyType.charAt(0).toUpperCase() + bodyType.slice(1), clear: () => (setBodyType("all"), update({ body: null })) });
   if (availability !== "all" && !forceUpcoming && !forceLaunched && !forceNewLaunches) chips.push({ label: availability === "upcoming" ? "Coming soon" : "Available now", clear: () => setAvail("all") });
   if (baasOnly) chips.push({ label: "BaaS", clear: () => (setBaasOnly(false), update({ baas: null })) });
 
@@ -310,6 +328,7 @@ export default function CatalogBrowser({
     setBrand("all");
     setPrice("all");
     setUsage("all");
+    setBodyType("all");
     setAvailability("all");
     setBaasOnly(false);
     window.history.replaceState(null, "", pathname);

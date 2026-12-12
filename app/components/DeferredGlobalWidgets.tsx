@@ -3,7 +3,8 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 
-const AskPlseWidget = dynamic(() => import("./AskPlseWidget"), { ssr: false });
+// Temporarily hidden: Ask Plse widget
+// const AskPlseWidget = dynamic(() => import("./AskPlseWidget"), { ssr: false });
 const BestOfferPopup = dynamic(() => import("./BestOfferPopup"), { ssr: false });
 const CommandPalette = dynamic(() => import("./CommandPalette"), { ssr: false });
 
@@ -69,7 +70,8 @@ export default function DeferredGlobalWidgets() {
 
   return (
     <>
-      {loadWidget && <AskPlseWidget openSignal={openSignal} />}
+      {/* Temporarily hidden: Ask Plse widget
+      {loadWidget && <AskPlseWidget openSignal={openSignal} />} */}
       {loadOffer && <BestOfferPopup />}
       {loadPalette && <CommandPalette openOnMount={openPalette} />}
     </>

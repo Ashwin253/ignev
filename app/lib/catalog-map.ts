@@ -41,6 +41,6 @@ export function toCatalogItem(l: EvListing): CatalogItem {
       ? parseVehicleLaunchDate(upcomingVariant.launch_date)?.getTime() ?? 0
       : parseVehicleLaunchDate(l.launchdate)?.getTime() ?? 0,
     upcomingVariantName: upcomingVariant?.modelName,
-    upcomingVariantPrice: upcomingVariant?.price,
+    upcomingVariantPrice: upcomingVariant?.price ? formatPricing([upcomingVariant.price]) || upcomingVariant.price : undefined,
   };
 }

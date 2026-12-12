@@ -144,28 +144,130 @@ const MATCH_TYPES = [
   { key: "commercial", label: "Commercial" },
 ];
 
+const MATCH_RANGES = [
+  { value: "all", label: "Any range" },
+  { value: "100", label: "100 km+" },
+  { value: "200", label: "200 km+" },
+  { value: "300", label: "300 km+" },
+  { value: "400", label: "400 km+" },
+];
+
+const MATCH_FILTERS = [
+  { value: "budget", label: "budget", controlLabel: "Budget (ex-showroom)" },
+  { value: "brand", label: "brand", controlLabel: "Brand" },
+  { value: "range", label: "range", controlLabel: "Range" },
+  { value: "bodyType", label: "body type", controlLabel: "Body type" },
+] as const;
+
+type MatchFilter = (typeof MATCH_FILTERS)[number]["value"];
+
+const MATCH_BUDGETS = [1, 2, 3, 5, 7, 10, 15, 20, 30, 40, 60];
+
+function getMatchBudgetMax(type: string): number {
+  if (type === "cars" || type === "commercial") return 60;
+  return type === "all" ? 40 : 10;
+}
+
+function getMaxRangeKm(item: CatalogItem): number {
+  const ranges = [item.drivingRange, ...(item.batteryVariants ?? []).map((variant) => variant.range)];
+  let maxRange = 0;
+
+  for (const range of ranges) {
+    const values = String(range ?? "").match(/\d+(?:\.\d+)?/g) ?? [];
+    for (const value of values) {
+      maxRange = Math.max(maxRange, Number(value));
+    }
+  }
+
+  return maxRange;
+}
+
 export function QuickMatch({ items, precomputedTwoLakh = [] }: { items: CatalogItem[]; precomputedTwoLakh?: CatalogItem[] }) {
   const [budget, setBudget] = useState(2);
   const [type, setType] = useState("all");
+  const [filterBy, setFilterBy] = useState<MatchFilter>("budget");
+  const [brand, setBrand] = useState("all");
+  const [minRange, setMinRange] = useState("all");
+  const [bodyType, setBodyType] = useState("all");
+
+  const max = getMatchBudgetMax(type);
+  const safeBudget = Math.min(budget, max);
+  const budgetOptions = MATCH_BUDGETS.filter((value) => value <= max);
+
+  const categoryMatches = useMemo(
+    () => items
+      .filter((item) => !item.upcoming)
+      .filter((item) => type === "all" || matchesVehicleCategory(item, type)),
+    [items, type],
+  );
+
+  const brands = useMemo(
+    () => {
+      const options = new Map<string, string>();
+      categoryMatches.forEach((item) => {
+        const value = item.brand.trim();
+        if (value) options.set(value.toLowerCase(), value);
+      });
+      if (brand !== "all" && !options.has(brand.toLowerCase())) options.set(brand.toLowerCase(), brand);
+      return Array.from(options.values()).sort((a, b) => a.localeCompare(b));
+    },
+    [categoryMatches, brand],
+  );
+  const bodyTypes = useMemo(
+    () => {
+      const options = new Map<string, string>();
+      categoryMatches.forEach((item) => {
+        const value = (item.body_type || item.bodyType || "").trim();
+        if (value) options.set(value.toLowerCase(), value);
+      });
+      if (bodyType !== "all" && !options.has(bodyType.toLowerCase())) options.set(bodyType.toLowerCase(), bodyType);
+      return Array.from(options.values()).sort((a, b) => a.localeCompare(b));
+    },
+    [categoryMatches, bodyType],
+  );
+  const rangeOptions = useMemo(
+    () => MATCH_RANGES.filter((option) =>
+      option.value === "all" ||
+      option.value === minRange ||
+      categoryMatches.some((item) => getMaxRangeKm(item) >= Number(option.value)),
+    ),
+    [categoryMatches, minRange],
+  );
 
   const matches = useMemo(() => {
-    const source = budget === 2 && type === "all" && precomputedTwoLakh.length
+    const source = filterBy === "budget" && safeBudget === 2 && type === "all" && precomputedTwoLakh.length
       ? precomputedTwoLakh
       : items;
     return source
       .filter((i) => !i.upcoming)
+      .filter((i) => type === "all" || matchesVehicleCategory(i, type))
       .filter((i) => {
-        const p = priceLowLakh(i);
-        return p > 0 && p <= budget;
+        if (filterBy === "budget") {
+          const price = priceLowLakh(i);
+          return price > 0 && price <= safeBudget;
+        }
+        if (filterBy === "brand") return brand === "all" || i.brand.toLowerCase() === brand.toLowerCase();
+        if (filterBy === "range") return minRange === "all" || getMaxRangeKm(i) >= Number(minRange);
+        return bodyType === "all" || (i.body_type || i.bodyType || "").toLowerCase() === bodyType.toLowerCase();
       })
-      .filter((i) => type === "all" || matchesVehicleCategory({ type: i.type, types: i.types, body_type: i.body_type, commercial: i.commercial } as any, type))
       .sort((a, b) => priceLowLakh(b) - priceLowLakh(a));
-  }, [items, budget, type, precomputedTwoLakh]);
+  }, [items, safeBudget, type, filterBy, brand, minRange, bodyType, precomputedTwoLakh]);
 
-  const max = type === "cars" || type === "commercial" ? 60 : type === "all" ? 40 : 10;
-  const step = max > 20 ? 1 : 0.25;
-  const safeBudget = Math.min(budget, max);
   const label = safeBudget >= 100 ? `₹${(safeBudget / 100).toFixed(1)} Cr` : `₹${safeBudget} lakh`;
+  const activeFilterLabel = MATCH_FILTERS.find((filter) => filter.value === filterBy)?.controlLabel ?? "Budget (ex-showroom)";
+  const seeAllParams = new URLSearchParams();
+  if (type !== "all") seeAllParams.set("type", type);
+  if (filterBy === "budget") seeAllParams.set("price", `max-${safeBudget}`);
+  if (filterBy === "brand" && brand !== "all") seeAllParams.set("brand", brand);
+  if (filterBy === "bodyType" && bodyType !== "all") seeAllParams.set("body", bodyType);
+  const seeAllHref = seeAllParams.size ? `/catalog?${seeAllParams.toString()}` : "/catalog";
+  const resultQualifier = filterBy === "budget"
+    ? `under ${label}`
+    : filterBy === "brand"
+      ? brand === "all" ? "across brands" : `from ${brand}`
+      : filterBy === "range"
+        ? minRange === "all" ? "across ranges" : `with ${minRange} km+ range`
+        : bodyType === "all" ? "across body types" : `for ${bodyType}`;
 
   return (
     <section className="py-14 sm:py-20">
@@ -175,36 +277,79 @@ export function QuickMatch({ items, precomputedTwoLakh = [] }: { items: CatalogI
           <div className="relative grid gap-10 lg:grid-cols-5">
             <div className="lg:col-span-2">
               <Eyebrow>Quick match</Eyebrow>
-              <h2 className="mt-3 text-3xl font-extrabold leading-tight text-ink sm:text-4xl">What can I get for my budget?</h2>
-              <p className="mt-3 text-ink-soft">Slide to your budget and pick a vehicle type — we&apos;ll show what fits, instantly.</p>
+              <h2 className="mt-3 text-3xl font-extrabold leading-tight text-ink sm:text-4xl">
+                What can I get for my{" "}
+                <select
+                  value={filterBy}
+                  onChange={(e) => {
+                    const selectedFilter = MATCH_FILTERS.find((filter) => filter.value === e.target.value);
+                    if (selectedFilter) setFilterBy(selectedFilter.value);
+                  }}
+                  aria-label="Choose what to match"
+                  className="mt-1 max-w-full cursor-pointer rounded-lg border border-line-strong bg-white px-2 py-1 text-xl font-extrabold text-brand outline-none transition hover:border-brand focus:border-brand sm:text-2xl"
+                >
+                  {MATCH_FILTERS.map((filter) => <option key={filter.value} value={filter.value}>{filter.label}</option>)}
+                </select>
+                ?
+              </h2>
+              <p className="mt-3 text-ink-soft">Choose a filter and vehicle category to see what fits.</p>
 
               <div className="mt-8">
                 <div className="flex items-end justify-between">
-                  <span className="text-xs font-extrabold uppercase tracking-widest text-ink-mute">Budget (ex-showroom)</span>
-                  <span className="font-display text-3xl font-extrabold text-brand">{label}</span>
+                  <span className="text-xs font-extrabold uppercase tracking-widest text-ink-mute">{activeFilterLabel}</span>
+                  {filterBy === "budget" && <span className="font-display text-3xl font-extrabold text-brand">{label}</span>}
                 </div>
-                <input
-                  type="range"
-                  min={0.5}
-                  max={max}
-                  step={step}
-                  value={safeBudget}
-                  onChange={(e) => setBudget(parseFloat(e.target.value))}
-                  aria-label="Budget in lakh rupees"
-                  style={{ backgroundColor: "#0e1b14" }}
-                  className="mt-4 h-2.5 w-full cursor-pointer appearance-none rounded-full bg-ink accent-[#0f8f56]"
-                />
-                <div className="mt-1 flex justify-between text-xs font-bold text-ink">
-                  <span>₹0.5L</span>
-                  <span>₹{max}L</span>
-                </div>
+                {filterBy === "budget" ? (
+                  <select
+                    value={String(safeBudget)}
+                    onChange={(e) => setBudget(Number(e.target.value))}
+                    aria-label="Maximum budget in lakh rupees"
+                    className="mt-3 h-12 w-full cursor-pointer rounded-xl border border-line-strong bg-white px-4 text-sm font-bold text-ink outline-none transition hover:border-brand focus:border-brand"
+                  >
+                    {budgetOptions.map((value) => (
+                      <option key={value} value={value}>Up to ₹{value} lakh</option>
+                    ))}
+                  </select>
+                ) : filterBy === "brand" ? (
+                  <select
+                    value={brand}
+                    onChange={(e) => setBrand(e.target.value)}
+                    aria-label="Choose a brand"
+                    className="mt-3 h-12 w-full cursor-pointer rounded-xl border border-line-strong bg-white px-4 text-sm font-bold text-ink outline-none transition hover:border-brand focus:border-brand"
+                  >
+                    <option value="all">Any brand</option>
+                    {brands.map((value) => <option key={value} value={value}>{value}</option>)}
+                  </select>
+                ) : filterBy === "range" ? (
+                  <select
+                    value={minRange}
+                    onChange={(e) => setMinRange(e.target.value)}
+                    aria-label="Choose a minimum range"
+                    className="mt-3 h-12 w-full cursor-pointer rounded-xl border border-line-strong bg-white px-4 text-sm font-bold text-ink outline-none transition hover:border-brand focus:border-brand"
+                  >
+                    {rangeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                ) : (
+                  <select
+                    value={bodyType}
+                    onChange={(e) => setBodyType(e.target.value)}
+                    aria-label="Choose a body type"
+                    className="mt-3 h-12 w-full cursor-pointer rounded-xl border border-line-strong bg-white px-4 text-sm font-bold text-ink outline-none transition hover:border-brand focus:border-brand"
+                  >
+                    <option value="all">Any body type</option>
+                    {bodyTypes.map((value) => <option key={value} value={value}>{value}</option>)}
+                  </select>
+                )}
               </div>
 
               <div className="mt-6 flex flex-wrap gap-2">
                 {MATCH_TYPES.map((t) => (
                   <button
                     key={t.key}
-                    onClick={() => setType(t.key)}
+                    onClick={() => {
+                      setType(t.key);
+                      setBudget((current) => Math.min(current, getMatchBudgetMax(t.key)));
+                    }}
                     className={cx(
                       "rounded-full border px-4 py-2 text-sm font-extrabold transition",
                       type === t.key
@@ -216,14 +361,15 @@ export function QuickMatch({ items, precomputedTwoLakh = [] }: { items: CatalogI
                   </button>
                 ))}
               </div>
+
             </div>
 
             <div className="lg:col-span-3">
               <div className="mb-4 flex items-center justify-between">
                 <p className="text-sm font-bold text-ink">
-                  <span className="text-brand">{matches.length}</span> {matches.length === 1 ? "vehicle fits" : "vehicles fit"} under {label}
+                  <span className="text-brand">{matches.length}</span> {matches.length === 1 ? "vehicle matches" : "vehicles match"} {resultQualifier}
                 </p>
-                <Link href={`/catalog?price=max-${safeBudget}${type !== "all" ? `&type=${type}` : ""}`} className="inline-flex items-center gap-1 text-sm font-bold text-brand hover:text-brand-deep">
+                <Link href={seeAllHref} className="inline-flex items-center gap-1 text-sm font-bold text-brand hover:text-brand-deep">
                   See all <ArrowRight size={15} />
                 </Link>
               </div>
@@ -247,7 +393,7 @@ export function QuickMatch({ items, precomputedTwoLakh = [] }: { items: CatalogI
                 </div>
               ) : (
                 <div className="grid place-items-center rounded-2xl border border-dashed border-line-strong p-10 text-center text-sm text-ink-soft">
-                  Nothing at this budget yet — nudge the slider up a little.
+                  No vehicles match these filters yet. Try increasing your budget or loosening a filter.
                 </div>
               )}
             </div>

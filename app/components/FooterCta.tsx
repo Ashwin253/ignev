@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { triggerEnquiryModal } from "./EnquiryModal";
 import { btn } from "./ui/kit";
 
@@ -16,9 +16,11 @@ export default function FooterCta() {
           <button onClick={() => triggerEnquiryModal("Best EV offer")} className={btn("primary", "lg")}>
             Get best offer <ArrowRight size={18} />
           </button>
+          {/* Temporarily hidden: Ask Plse
           <button onClick={() => window.dispatchEvent(new CustomEvent("open-ai-chat"))} className={btn("outline", "lg")}>
             <Sparkles size={17} className="text-brand" /> Ask Plse AI
           </button>
+          */}
         </div>
       </div>
     </div>

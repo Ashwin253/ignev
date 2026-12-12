@@ -91,7 +91,8 @@ export default function Header() {
         <div className="mx-auto flex h-[72px] max-w-[1240px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           {/* Logo */}
           <Link href="/" className="flex shrink-0 items-center" aria-label="EVPLSE home">
-            <Image src="/evplsenewlogo.png" alt="EVPLSE" width={192} height={52} priority className="h-9 w-auto sm:h-10" style={{ width: "auto" }} />
+            <Image src="/evplsenoname.jpg" alt="EVPLSE" width={64} height={64} priority className="h-10 w-10 object-contain sm:hidden" />
+            <Image src="/evplsenewlogo.png" alt="EVPLSE" width={192} height={52} priority className="hidden h-9 w-auto sm:block sm:h-10" style={{ width: "auto" }} />
           </Link>
 
           {/* Desktop nav */}
@@ -115,13 +116,11 @@ export default function Header() {
             {/* Search */}
             <button
               onClick={openPalette}
-              className="group relative grid h-10 w-10 place-items-center rounded-full border border-line-strong bg-white text-ink transition hover:border-brand hover:text-brand active:scale-95 cursor-pointer"
-              aria-label="Search EVs (Ctrl K)"
+              className="group relative inline-flex h-10 w-10 items-center justify-center gap-2 rounded-full border border-line-strong bg-white px-0 text-sm font-semibold text-ink transition hover:border-brand hover:text-brand active:scale-95 cursor-pointer sm:w-auto sm:justify-start sm:px-3.5"
+              aria-label="Search (Ctrl K)"
             >
               <Search size={17} />
-              <span className="pointer-events-none absolute -bottom-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-ink px-2.5 py-1 text-[11px] font-bold text-white shadow-lg opacity-0 transition-all duration-150 group-hover:opacity-100 group-hover:translate-y-0 translate-y-1 z-50">
-                Search <kbd className="ml-1 font-mono text-[10px] text-white/70">Ctrl K</kbd>
-              </span>
+              <span className="hidden sm:inline">Search</span>
             </button>
 
             {/* Location */}
